@@ -34,6 +34,23 @@ test("the smoke test passes on a working app and cleans up after itself", async 
   assert.equal(await app.DB.prepare("SELECT count(*) AS n FROM sessions").first("n"), 0);
 });
 
+test("with counting switched off, it says so and checks everything else", async () => {
+  await app.setSecrets({ COUNT_CLICKS: "off" });
+  const { code, output } = await smoke(app.origin, OWNER_KEY);
+  await app.setSecrets({});
+  assert.equal(code, 0, output);
+  assert.match(output, /skip {2}counting a click, because that is switched off\nok {4}a link can be made/);
+});
+
+test("it notices that clicks aren't counted", async () => {
+  await app.DB.prepare("CREATE TRIGGER broken BEFORE INSERT ON clicks BEGIN SELECT RAISE(FAIL, 'broken'); END").run();
+  const { code, output } = await smoke(app.origin, OWNER_KEY);
+  await app.DB.prepare("DROP TRIGGER broken").run();
+  assert.equal(code, 1);
+  assert.match(output, /FAIL {2}a link can be made.*: a click wasn't counted/);
+  assert.deepEqual(await links(), []);
+});
+
 test("it never touches a link of the owner", async () => {
   const mine = { slug: "smoke-test", destination: "https://example.org/mine" };
   await createLink(app.DB, mine);

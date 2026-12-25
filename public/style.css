@@ -23,7 +23,7 @@ body {
 /* Layout */
 
 header, main {
-  max-width: 62rem;
+  max-width: 72rem;
   margin: 0 auto;
   padding: 1rem;
 }
@@ -180,6 +180,8 @@ th, td {
   border-bottom: 1px solid var(--rule);
   text-align: left;
 }
+.number { font-variant-numeric: tabular-nums; }
+td.number, th.number { text-align: right; }
 /* At most three lines */
 .destination {
   display: -webkit-box;
@@ -194,6 +196,32 @@ nav {
   margin-top: 0.5rem;
 }
 
+/* Clicks per day */
+
+.clicks { margin-top: 3rem; }
+.clicks ul {
+  margin: 0 0 1rem;
+  padding: 0;
+  columns: 9.5rem;
+  list-style: none;
+}
+.chart {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.chart > :is(svg, :first-child) { grid-column: 1 / -1; }
+.chart svg {
+  width: 100%;
+  height: 7rem;
+  border: solid var(--rule);
+  border-width: 1px 0;
+}
+.chart rect { fill: var(--accent); }
+.chart title + rect { fill: transparent; }
+.chart g:hover title + rect { fill: var(--rule); }
+
 .remove {
   margin-top: 2.5rem;
   border-top: 1px solid var(--rule);
@@ -204,7 +232,7 @@ nav {
 }
 
 /* One card per link instead of a table */
-@media (max-width: 50rem) {
+@media (max-width: 56rem) {
   table, tbody, td { display: block; }
   thead { display: none; }
   tr {
@@ -221,6 +249,7 @@ nav {
   td { padding: 0; border: 0; }
   td:nth-child(-n + 2) { flex-basis: 100%; }
   td:last-child { margin-left: auto; }
+  td.number::before { content: "Clicks: "; }
 }
 
 /* Only for screen readers */

@@ -2,7 +2,7 @@
 
 A URL shortener you run in your own Cloudflare account. It has one owner, and the data stays with you.
 
-**Status:** an early version. You can create, find, copy, change and delete short links. Click counts come next.
+**Status:** an early version. You can create, find, copy, change and delete short links, and see how often each one is used.
 
 ## What you need
 
@@ -36,6 +36,7 @@ Anyone who has a short link can open it, and a slug you choose yourself, the par
 
 ## More
 
+- [Operations](docs/operations.md): what counts as a click, and how to switch counting off
 - [Development](docs/development.md): run it on your own computer, run the tests, and see how it fits together
 
 ## Licence

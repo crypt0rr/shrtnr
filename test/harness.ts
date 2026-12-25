@@ -10,10 +10,13 @@ interface Visit {
   headers?: Record<string, string>;
 }
 
+/** What differs from the usual test app. That one has OWNER_KEY and counts clicks, whatever your own .dev.vars says. */
+type Secrets = { OWNER_KEY?: string; COUNT_CLICKS?: string };
+
 /** The real Worker with its real static files, on a local port and with an empty database of its own. */
 export async function startApp() {
-  const options = (key: string) => ({ workers: [{ configPath: "./wrangler.jsonc", secrets: { OWNER_KEY: key } }] });
-  const server = createTestHarness(options(OWNER_KEY));
+  const options = (secrets: Secrets) => ({ workers: [{ configPath: "./wrangler.jsonc", secrets: { OWNER_KEY, COUNT_CLICKS: "on", ...secrets } }] });
+  const server = createTestHarness(options({}));
   const { origin } = (await server.listen()).url;
   const worker = server.getWorker<Env>();
   await worker.applyD1Migrations("DB");
@@ -35,13 +38,13 @@ export async function startApp() {
     return { Cookie: cookieOf(response) };
   }
 
-  /** Restarts the Worker with another owner key. The database stays, but needs a new handle. */
-  async function changeKey(key: string): Promise<void> {
-    await server.update(options(key));
+  /** Restarts the Worker with other secrets. The database stays, but needs a new handle. */
+  async function setSecrets(secrets: Secrets): Promise<void> {
+    await server.update(options(secrets));
     app.DB = (await worker.getEnv()).DB;
   }
 
-  const app = { server, origin, DB, visit, signIn, changeKey, close: () => server.close() };
+  const app = { server, origin, DB, visit, signIn, setSecrets, close: () => server.close() };
   return app;
 }
 

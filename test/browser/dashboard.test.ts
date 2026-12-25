@@ -64,6 +64,8 @@ for (const [size, viewport] of Object.entries(sizes)) {
       await tabTo(page, "tbody a");
       await keyboard.press("Enter");
       await page.waitForURL(destination);
+      await page.goto("/admin");
+      assert.equal(await page.locator("tbody tr:first-child .number").textContent(), "1");
       assert.deepEqual(problems, []);
       await context.close();
     });
@@ -183,6 +185,27 @@ test("a half-typed or impossible expiry date is not mistaken for no date", async
   await focused(page, "#expires");
   assert.equal(await app.DB.prepare("SELECT version FROM links WHERE id = ?").bind(id).first("version"), 1);
   await context.close();
+});
+
+test("Chrome counts as one click, whatever else a page loads from a short link", async () => {
+  const arrived = new URL("/arrived", destination).href;
+  await createLink(app.DB, { slug: "shared", destination: arrived });
+  const link = `${app.origin}/shared`;
+  const page = await browser.newPage();
+  const loaded = new Set<string | undefined>();
+  page.on("response", async (response) => {
+    if (response.url() === link) loaded.add((await response.request().allHeaders())["sec-fetch-dest"]);
+  });
+  await page.goto(destination);
+  await page.setContent(`<link rel="prefetch" href="${link}"><img src="${link}"><script src="${link}"></script>
+    <iframe src="${link}"></iframe><a href="${link}">Open</a>`, { waitUntil: "networkidle" });
+  assert.deepEqual([...loaded].sort(), ["empty", "iframe", "image", "script"]);
+
+  await page.click("a");
+  await page.waitForURL(arrived);
+  const { results } = await app.DB.prepare("SELECT count FROM clicks JOIN links ON id = link_id WHERE slug = 'shared'").all();
+  assert.deepEqual(results, [{ count: 1 }]);
+  await page.close();
 });
 
 /** Signs in on a new page. Collects script errors and everything that the Content-Security-Policy blocks. */

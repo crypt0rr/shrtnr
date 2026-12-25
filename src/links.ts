@@ -1,4 +1,4 @@
-// Every query on the links table.
+// Every query on links and their clicks.
 import { randomSlug, utcDay } from "./validate.ts";
 
 export interface Link {
@@ -13,9 +13,13 @@ export interface Link {
   created_at: number;
   /** Goes up with every edit. */
   version: number;
+  /** All clicks so far. */
+  clicks: number;
 }
 
-/** What the owner sees of the same rule that findDestination follows. */
+const SELECT_LINKS = "SELECT *, (SELECT coalesce(sum(count), 0) FROM clicks WHERE link_id = links.id) AS clicks FROM links";
+
+/** What the owner sees of the same rule that findWorkingLink follows. */
 export function status({ enabled, expires_on }: Link): "Active" | "Disabled" | "Expired" {
   if (!enabled) return "Disabled";
   return expires_on && expires_on < utcDay() ? "Expired" : "Active";
@@ -42,7 +46,7 @@ export async function createRandomLink(db: D1Database, link: Omit<NewLink, "slug
 }
 
 export async function getLink(db: D1Database, id: number): Promise<Link | null> {
-  return db.prepare("SELECT * FROM links WHERE id = ?").bind(id).first<Link>();
+  return db.prepare(`${SELECT_LINKS} WHERE id = ?`).bind(id).first<Link>();
 }
 
 /** The id of the link with this slug. */
@@ -62,9 +66,13 @@ export async function updateLink(db: D1Database, link: Edit): Promise<boolean> {
   return (await statement.bind(destination, expires_on, Number(enabled), id, version).first()) !== null;
 }
 
-/** Deletes a link and returns whether there was one. */
+/** Deletes a link with its clicks, and returns whether there was one. Either both go or nothing does. */
 export async function deleteLink(db: D1Database, id: number): Promise<boolean> {
-  return (await db.prepare("DELETE FROM links WHERE id = ? RETURNING id").bind(id).first()) !== null;
+  const [, links] = await db.batch([
+    db.prepare("DELETE FROM clicks WHERE link_id = ?").bind(id),
+    db.prepare("DELETE FROM links WHERE id = ? RETURNING id").bind(id),
+  ]);
+  return links?.results.length === 1;
 }
 
 const PAGE_SIZE = 25;
@@ -80,7 +88,7 @@ export async function listLinks(db: D1Database, search: string, before = Number.
   const { text, address, slug } = searchTerms(search);
   // instr() and not LIKE, which would give % and _ a special meaning.
   const statement = db.prepare(
-    `SELECT * FROM links
+    `${SELECT_LINKS}
      WHERE id < ?1 AND (instr(slug, ?2) OR slug = ?3 OR instr(lower(destination), ?2)
        OR instr(replace(lower(destination), '%27', ''''), ?4))
      ORDER BY id DESC LIMIT ?5`,
@@ -98,11 +106,34 @@ function searchTerms(search: string): { text: string; address: string; slug: str
   return { text, address: address.toLowerCase().replaceAll("%27", "'"), slug: shortLink?.[1] ?? text };
 }
 
-/** Where a short link goes, or null if it is unknown, disabled or expired. */
-export async function findDestination(db: D1Database, slug: string): Promise<string | null> {
+/** The link with this slug, or null if it is unknown, disabled or expired. */
+export async function findWorkingLink(db: D1Database, slug: string): Promise<Pick<Link, "id" | "destination"> | null> {
   const statement = db.prepare(
-    `SELECT destination FROM links
+    `SELECT id, destination FROM links
      WHERE slug = ? AND enabled = 1 AND (expires_on IS NULL OR expires_on >= ?)`,
   );
-  return statement.bind(slug, utcDay()).first<string>("destination");
+  return statement.bind(slug, utcDay()).first();
+}
+
+/** Adds one click. This writes a single row, because the free plan stops at 100,000 a day. */
+export async function countClick(db: D1Database, id: number, day = utcDay()): Promise<D1Result> {
+  const statement = db.prepare(
+    "INSERT INTO clicks (link_id, day, count) VALUES (?, ?, 1) ON CONFLICT (link_id, day) DO UPDATE SET count = count + 1",
+  );
+  return statement.bind(id, day).run();
+}
+
+/** The clicks on one day, in UTC. */
+export interface Day {
+  day: string;
+  count: number;
+}
+
+/** The clicks of the last 30 days, oldest first. Days without clicks are in there too. */
+export async function recentClicks(db: D1Database, id: number): Promise<Day[]> {
+  const now = Date.now();
+  const days = Array.from({ length: 30 }, (_, i) => utcDay(new Date(now - (29 - i) * 86_400_000)));
+  const statement = db.prepare("SELECT day, count FROM clicks WHERE link_id = ? AND day >= ?");
+  const { results } = await statement.bind(id, days[0]).all<Day>();
+  return days.map((day) => results.find((result) => result.day === day) ?? { day, count: 0 });
 }

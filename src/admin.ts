@@ -1,7 +1,8 @@
 import { endSession, findSession, isKey, matchesKey, startSession } from "./auth.ts";
 import type { Env } from "./index.ts";
-import { createLink, createRandomLink, deleteLink, findId, getLink, listLinks, updateLink } from "./links.ts";
+import { createLink, createRandomLink, deleteLink, findId, getLink, listLinks, recentClicks, updateLink } from "./links.ts";
 import * as pages from "./pages.ts";
+import { isCounting } from "./redirect.ts";
 import { checkDestination, checkExpiry, checkSlug, utcDay } from "./validate.ts";
 
 interface Context {
@@ -83,7 +84,7 @@ async function showLinks({ env, url }: Context, form?: pages.NewLinkForm, status
 
   const list = await listLinks(env.DB, search, before);
   const deleted = url.searchParams.has("deleted");
-  return pages.links({ origin: url.origin, search, before, created, deleted, ...list, ...form }, status);
+  return pages.links({ origin: url.origin, counting: isCounting(env), search, before, created, deleted, ...list, ...form }, status);
 }
 
 async function addLink(context: Context): Promise<Response> {
@@ -102,14 +103,20 @@ async function addLink(context: Context): Promise<Response> {
   return showLinks(context, { destination, slug: taken, expires }, 409);
 }
 
-/** The page of one link. `?saved` confirms an edit. */
-async function showLink({ env, url, id }: Context): Promise<Response> {
+/** What the page of a link shows, or null if there is no such link. */
+async function readLink({ env, url, id }: Context) {
   const link = await getLink(env.DB, id);
-  if (!link) return pages.notFound();
-  return pages.link({ origin: url.origin, link, saved: url.searchParams.has("saved") });
+  return link && { origin: url.origin, counting: isCounting(env), link, days: await recentClicks(env.DB, id) };
 }
 
-async function editLink({ request, env, url, id }: Context): Promise<Response> {
+/** The page of one link. `?saved` confirms an edit. */
+async function showLink(context: Context): Promise<Response> {
+  const view = await readLink(context);
+  return view ? pages.link({ ...view, saved: context.url.searchParams.has("saved") }) : pages.notFound();
+}
+
+async function editLink(context: Context): Promise<Response> {
+  const { request, env, url, id } = context;
   const form = await readForm(request);
   if (!form) return pages.formTooLarge();
   const version = Number(form.get("version"));
@@ -121,11 +128,11 @@ async function editLink({ request, env, url, id }: Context): Promise<Response> {
   const isRight = !destination.error && !expires.error;
   if (isRight && (await updateLink(env.DB, edit))) return pages.redirect(`/admin/links/${id}?saved`, 303);
 
-  const link = await getLink(env.DB, id);
-  if (!link) return pages.notFound();
+  const view = await readLink(context);
+  if (!view) return pages.notFound();
   // An old tab. It shows the link as it is now, so it can't bring back something that was changed since.
-  if (link.version !== version) return pages.link({ origin: url.origin, link, changed: true }, 409);
-  return pages.link({ origin: url.origin, link, form: { destination, expires, enabled } }, 400);
+  if (view.link.version !== version) return pages.link({ ...view, changed: true }, 409);
+  return pages.link({ ...view, form: { destination, expires, enabled } }, 400);
 }
 
 async function removeLink({ env, id }: Context): Promise<Response> {
