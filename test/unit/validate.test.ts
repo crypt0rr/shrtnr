@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkDestination, checkSlug, isSlug, randomSlug, utcDay } from "../../src/validate.ts";
+import { checkDestination, checkExpiry, checkSlug, isSlug, randomSlug, utcDay } from "../../src/validate.ts";
 
 const HOST = "go.example.com";
 
@@ -53,6 +53,18 @@ test("custom slugs", () => {
     assert.match(checkSlug(bad).error ?? "", /1 to 64/, bad);
   }
   for (const reserved of ["admin", "ADMIN", "cdn-cgi"]) assert.match(checkSlug(reserved).error ?? "", /reserved/);
+});
+
+test("expiry dates", () => {
+  for (const [typed, saved] of [["", ""], [" ", ""], [" 2027-01-31 ", "2027-01-31"], ["2028-02-29", "2028-02-29"]] as const) {
+    assert.deepEqual(checkExpiry(typed), { value: saved });
+  }
+  const bad = ["2027-02-29", "2027-04-31", "2027-13-01", "2027-00-10", "2027-1-31", "31-01-2027", "12027-01-31", "2027-01-31T00:00", "soon"];
+  for (const text of bad) assert.match(checkExpiry(text).error ?? "", /a day such as/, text);
+
+  assert.equal(checkExpiry("2027-01-31", "2027-01-31").error, undefined);
+  assert.match(checkExpiry("2027-01-30", "2027-01-31").error ?? "", /already 2027-01-31/);
+  assert.equal(checkExpiry("", "2027-01-31").error, undefined);
 });
 
 test("random slugs use 32 characters that can't be misread, and all of them", () => {

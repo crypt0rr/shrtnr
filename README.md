@@ -2,7 +2,7 @@
 
 A URL shortener you run in your own Cloudflare account. It has one owner, and the data stays with you.
 
-**Status:** an early version. You can create, find and copy short links. Editing and click counts come next.
+**Status:** an early version. You can create, find, copy, change and delete short links. Click counts come next.
 
 ## What you need
 

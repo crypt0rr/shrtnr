@@ -8,7 +8,7 @@ const DESTINATION = "https://example.org/guide?lang=en#install";
 let app: App;
 before(async () => {
   app = await startApp();
-  await createLink(app.DB, "guide", DESTINATION);
+  await createLink(app.DB, { slug: "guide", destination: DESTINATION });
 });
 after(() => app.close());
 
@@ -52,13 +52,6 @@ test("links that don't work all look the same, and never show the destination", 
   for (const path of ["/disabled", "/expired", "/circular", "/guide/x", "/guide//", "/gui%64e", "/a.b", "/" + "a".repeat(65)]) {
     assert.deepEqual(await describe(path), unknown, path);
   }
-});
-
-test("a link still works on its last day", async () => {
-  const today = utcDay();
-  await app.DB.prepare("UPDATE links SET expires_on = ? WHERE slug = 'guide'").bind(today).run();
-  const { status } = await app.visit("/guide");
-  if (utcDay() === today) assert.equal(status, 302); // unless midnight passed in between
 });
 
 test("without storage, no link looks as if it were gone", async () => {

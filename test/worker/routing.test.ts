@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { createLink } from "../../src/links.ts";
 import { type App, startApp } from "../harness.ts";
 
 let app: App;
@@ -29,6 +30,7 @@ test("addresses outside the dashboard", async () => {
 
 test("addresses in the dashboard", async () => {
   const headers = await app.signIn();
+  assert.equal(await createLink(app.DB, { slug: "guide", destination: "https://example.org/" }), 1);
   const cases: [string, string, number, string | null][] = [
     ["GET", "/admin", 200, null],
     ["GET", "/admin/", 200, null],
@@ -36,6 +38,14 @@ test("addresses in the dashboard", async () => {
     ["GET", "/admin/sign-in", 302, "/admin"],
     ["GET", "/admin/sign-out", 302, "/admin"],
     ["GET", "/admin/links", 302, "/admin"],
+    ["GET", "/admin/links/1", 200, null],
+    ["GET", "/admin/links/1/", 200, null],
+    ["GET", "/admin/links/1/delete", 302, "/admin"],
+    ["GET", "/admin/links/1/nope", 404, null],
+    ["GET", "/admin/links/01", 404, null],
+    ["GET", "/admin/links/0", 404, null],
+    ["GET", "/admin/links/2", 404, null],
+    ["GET", "/admin/links/guide", 404, null],
     ["GET", "/admin/nope", 404, null],
     ["PUT", "/admin/nope", 404, null],
   ];
@@ -44,7 +54,8 @@ test("addresses in the dashboard", async () => {
     assert.equal(response.status, status, `${method} ${path}`);
     assert.equal(response.headers.get("Location"), location, `${method} ${path}`);
   }
-  for (const [path, allow] of [["/admin", "GET, HEAD"], ["/admin/links", "GET, HEAD, POST"]] as const) {
+  const allowed = { "/admin": "GET, HEAD", "/admin/links": "GET, HEAD, POST", "/admin/links/1": "GET, HEAD, POST" };
+  for (const [path, allow] of Object.entries(allowed)) {
     const response = await app.visit(path, { method: "DELETE", headers });
     assert.equal(response.status, 405);
     assert.equal(response.headers.get("Allow"), allow);

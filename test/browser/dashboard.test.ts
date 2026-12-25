@@ -86,7 +86,7 @@ test("Enter pressed twice makes only one link, also on a slow connection", async
 });
 
 test("the same search can be repeated and changed", async () => {
-  await createLink(app.DB, "found", destination);
+  await createLink(app.DB, { slug: "found", destination });
   const context = await browser.newContext({ baseURL: app.origin });
   const { page } = await signIn(context);
   for (const words of ["found", "found", "other"]) {
@@ -100,10 +100,88 @@ test("the same search can be repeated and changed", async () => {
 test("a page that Chrome kept for its Back button is loaded again", async () => {
   const context = await browser.newContext({ baseURL: app.origin });
   const { page } = await signIn(context);
-  await createLink(app.DB, "elsewhere", destination); // on another device
+  await createLink(app.DB, { slug: "elsewhere", destination }); // on another device
   // Playwright switches these kept pages off, so this only pretends that Chrome shows one.
   await page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))");
   await page.locator("tbody .short", { hasText: "elsewhere" }).waitFor();
+  await context.close();
+});
+
+test("change, stop and delete a link with only the keyboard", async () => {
+  const id = await createLink(app.DB, { slug: "flyer", destination: "https://example.org/old" });
+  const context = await browser.newContext({ viewport: sizes["a phone"], baseURL: app.origin });
+  const { page, problems } = await signIn(context);
+  const { keyboard } = page;
+
+  await tabTo(page, `[href="/admin/links/${id}"]`);
+  await keyboard.press("Enter");
+  await page.waitForURL(`/admin/links/${id}`);
+  const remove = page.locator("button.danger");
+  assert.equal(await remove.isVisible(), false);
+
+  await tabTo(page, "#destination");
+  await keyboard.press("ControlOrMeta+A");
+  await keyboard.insertText(destination);
+  await tabTo(page, "[name=enabled]");
+  await keyboard.press("Space");
+  await keyboard.press("Enter");
+  await page.waitForURL(`/admin/links/${id}?saved`);
+  assert.equal(await page.locator("#destination").inputValue(), destination);
+  assert.equal(await page.locator("[name=enabled]").isChecked(), false);
+
+  await tabTo(page, ".remove summary");
+  await keyboard.press("Enter");
+  await remove.waitFor();
+  await tabTo(page, "button.danger");
+  await keyboard.press("Enter");
+  await page.waitForURL("/admin?deleted");
+  assert.equal(await page.locator(`[href="/admin/links/${id}"]`).count(), 0);
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test("going back never puts old values into a form", async () => {
+  const id = await createLink(app.DB, { slug: "old-tab", destination });
+  const context = await browser.newContext({ baseURL: app.origin });
+  const { page } = await signIn(context);
+  await page.goto(`/admin/links/${id}`);
+  await page.click("text=Back to your links");
+  await app.DB.prepare("UPDATE links SET enabled = 0, version = 2 WHERE id = ?").bind(id).run(); // on another device
+  await page.goBack();
+  assert.equal(await page.locator("[name=version]").getAttribute("value"), "2");
+  assert.equal(await page.locator("[name=enabled]").isChecked(), false);
+
+  await page.goto("/admin");
+  await page.fill("#destination", destination);
+  await page.click("summary");
+  await page.fill("#expires", "2099-12-31");
+  await page.click("button:text-is('Shorten')");
+  await focused(page, ".card .copy");
+  await page.goBack();
+  assert.equal(await page.locator("#expires").inputValue(), "");
+  await context.close();
+});
+
+test("a half-typed or impossible expiry date is not mistaken for no date", async () => {
+  const id = await createLink(app.DB, { slug: "last-day", destination, expires_on: "2099-12-31" });
+  const context = await browser.newContext({ baseURL: app.origin });
+  const { page } = await signIn(context);
+  await page.fill("#destination", "https://example.org/half");
+  await page.click("summary");
+  await page.locator("#expires").press("1");
+  await page.click("summary"); // closes the section again
+  await page.click("button:text-is('Shorten')");
+  await focused(page, "#expires");
+  assert.equal(await app.DB.prepare("SELECT id FROM links WHERE destination LIKE '%/half'").first(), null);
+
+  await page.goto(`/admin/links/${id}`);
+  await page.locator("#expires").press("2"); // makes it February 31st
+  await page.click("button:text-is('Save')");
+  await focused(page, "#expires");
+  await page.fill("#expires", "0027-12-31"); // what Chrome makes of a year typed as 27
+  await page.click("button:text-is('Save')");
+  await focused(page, "#expires");
+  assert.equal(await app.DB.prepare("SELECT version FROM links WHERE id = ?").bind(id).first("version"), 1);
   await context.close();
 });
 

@@ -15,6 +15,11 @@ addEventListener("pageshow", ({ persisted }) => {
   if (persisted) location.reload();
 });
 
+// The browser refuses a half-typed date, but can't say so while the section that contains it is closed.
+document.addEventListener("invalid", ({ target }) => {
+  if (target instanceof Element) target.closest("details")?.setAttribute("open", "");
+}, true);
+
 /** Takes back what the last click changed, so only the link that was copied last says "Copied". */
 let reset = () => {};
 
