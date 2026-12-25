@@ -169,13 +169,13 @@ export function formTooLarge(): Response {
 
 export function keyMissing(): Response {
   return message(503, "Create your owner key", html`Run <code>npm run key</code> in the project folder, then reload this page.
-On your own computer, run <code>npm run key -- --local</code> instead and start <code>npm run dev</code> again.`, RETRY);
+If you started the app with <code>npm run dev</code>, run <code>npm run key:local</code> instead and start it again.`, RETRY);
 }
 
 export function storageDown(error: unknown): Response {
   if (error instanceof Error && error.message.includes("no such table")) {
     return message(503, "The database has no tables yet", html`Run <code>npm run deploy</code>, then reload this page.
-On your own computer, start <code>npm run dev</code> again instead.`, RETRY);
+If you started the app with <code>npm run dev</code>, start it again instead.`, RETRY);
   }
   return message(503, "Storage is unavailable", `Your links are safe. Try again in a minute. If it lasts,
 Cloudflare’s daily limit may be used up. It resets at midnight UTC.`, RETRY);
