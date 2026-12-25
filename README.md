@@ -1,2 +1,7 @@
 # shrtnr
-URL Shortner.
+
+URL shortener.
+
+## Licence
+
+[MIT](LICENSE)
