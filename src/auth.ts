@@ -32,7 +32,7 @@ export async function startSession(db: D1Database, key: string): Promise<string>
 
 /** The id of the session a request belongs to, or null. Without a cookie it needs no database. */
 export async function findSession(request: Request, db: D1Database, key: string): Promise<string | null> {
-  const token = request.headers.get("Cookie")?.match(/(?:^|;\s*)__Host-session=([\w-]{43})(?:;|$)/)?.[1];
+  const token = request.headers.get("Cookie")?.match(/(?:^|; )__Host-session=([\w-]{43})(?:;|$)/)?.[1];
   if (!token) return null;
   const id = await sessionId(token, key);
   const found = await db.prepare("SELECT 1 FROM sessions WHERE id = ? AND expires_at > ?").bind(id, now()).first();

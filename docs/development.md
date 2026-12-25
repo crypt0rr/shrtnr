@@ -7,13 +7,13 @@ You need Git and Node 24 or later. You don't need a Cloudflare account.
 ```sh
 git clone https://github.com/crypt0rr/shrtnr.git && cd shrtnr
 npm ci
-npm run key -- --local   # creates your local owner key and prints it
-npm run dev              # creates the local tables and starts the app
+npm run key -- --local
+npm run dev
 ```
 
-Open <http://localhost:8787> and sign in with the key.
+The third command creates your local owner key and prints it. The last one creates the local tables and starts the app. Open the address it prints, normally <http://localhost:8787>, and sign in with the key.
 
-- The key is saved in `.dev.vars`, and local data in `.wrangler/`. Git ignores both. Delete `.wrangler/` to start with an empty database.
+- The key is saved in `.dev.vars`, and local data in `.wrangler/`. Git ignores both. To start with an empty database, stop the app and delete `.wrangler/`.
 - Safari before version 27 refuses the sign-in cookie on `http://localhost`. Use another browser there.
 
 ## Checks

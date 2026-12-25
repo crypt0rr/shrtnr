@@ -79,6 +79,7 @@ export function wrongMethod(alsoAllowed?: "POST"): Response {
 
 // For the owner
 
+/** The hidden user name is for password managers. The Worker ignores it. */
 export function signIn(status: 400 | 401, error?: string): Response {
   return page(status, "Sign in", html`<main class="small">
 <h1>Sign in</h1>
@@ -118,12 +119,13 @@ export function formTooLarge(): Response {
 
 export function keyMissing(): Response {
   return message(503, "Create your owner key", html`Run <code>npm run key</code> in the project folder, then reload this page.
-For <code>npm run dev</code> on your own computer, that is <code>npm run key -- --local</code>.`, RETRY);
+On your own computer, run <code>npm run key -- --local</code> instead and start <code>npm run dev</code> again.`, RETRY);
 }
 
 export function storageDown(error: unknown): Response {
   if (error instanceof Error && error.message.includes("no such table")) {
-    return message(503, "The database has no tables yet", html`Run <code>npm run deploy</code>, then reload this page.`, RETRY);
+    return message(503, "The database has no tables yet", html`Run <code>npm run deploy</code>, then reload this page.
+On your own computer, start <code>npm run dev</code> again instead.`, RETRY);
   }
   return message(503, "Storage is unavailable", `Your links are safe. Try again in a minute. If it lasts,
 Cloudflare’s daily limit may be used up. It resets at midnight UTC.`, RETRY);

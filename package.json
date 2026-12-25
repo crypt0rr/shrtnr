@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "dev": "wrangler d1 migrations apply DB --local --force && wrangler dev",
     "key": "node scripts/key.mjs",
     "check": "wrangler types --include-env=false && tsc && wrangler deploy --dry-run",
     "test": "node --test \"test/unit/*.test.ts\" \"test/worker/*.test.ts\""

@@ -26,7 +26,7 @@ export default {
     if (response.body) {
       for (const [name, value] of Object.entries(PAGE_HEADERS)) response.headers.set(name, value);
     }
-    return request.method === "HEAD" ? new Response(null, response) : response;
+    return response;
   },
 } satisfies ExportedHandler<Env>;
 
@@ -43,7 +43,7 @@ async function respond(request: Request, env: Env): Promise<Response> {
     if (request.method !== "GET" && request.method !== "HEAD") return pages.wrongMethod();
     return pages.redirect("/admin", 302);
   } catch (error) {
-    console.error("shrtnr-error", describe(error));
+    console.error("shrtnr-error", describeError(error));
     return isAdmin ? pages.storageDown(error) : pages.linkUnavailable();
   }
 }
@@ -58,7 +58,7 @@ export function httpsAddress(url: URL): string | null {
 }
 
 /** What may be logged about an error. It must never contain a slug, a destination or visitor data. */
-export function describe(error: unknown): string {
+export function describeError(error: unknown): string {
   if (!(error instanceof Error)) return "unknown";
   // D1's own messages name tables and limits. Any other message could quote what somebody sent.
   if (error.message.startsWith("D1_ERROR")) return error.message;

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { routes } from "../../src/admin.ts";
-import { startSession } from "../../src/auth.ts";
-import { type App, startApp } from "../harness.ts";
+import { findSession, startSession } from "../../src/auth.ts";
+import { type App, OWNER_KEY, startApp } from "../harness.ts";
 
 let app: App;
 before(async () => void (app = await startApp()));
@@ -16,17 +16,22 @@ const everything = async () => {
 
 /** Cookies that must not open anything. */
 async function uselessCookies(): Promise<Record<string, string>> {
-  const expired = await app.signIn();
-  await app.DB.prepare("UPDATE sessions SET expires_at = unixepoch()").run();
+  const valid = await app.signIn();
   const signedOut = await app.signIn();
   await app.visit("/admin/sign-out", { form: {}, headers: signedOut });
+  const olderKey = await startSession(app.DB, "k".repeat(43));
+  const expired = await app.signIn(); // the last one, because signing in deletes sessions that have expired
+  const id = await findSession(new Request(app.origin, { headers: expired }), app.DB, OWNER_KEY);
+  await app.DB.prepare("UPDATE sessions SET expires_at = unixepoch() WHERE id = ?").bind(id).run();
   return {
     "no cookie": "",
     "an empty cookie": "__Host-session=",
     "a forged cookie": `__Host-session=${"A".repeat(43)}`,
     "an expired session": expired.Cookie,
     "a session that was signed out": signedOut.Cookie,
-    "a session from before a key change": (await startSession(app.DB, "k".repeat(43))).split(";")[0] ?? "",
+    "a session from before a key change": olderKey.split(";")[0] ?? "",
+    // U+2000 is a kind of space. Browsers let any site next to ours set a cookie with this name.
+    "a valid session under a look-alike name": `a=1; \xe2\x80\x80${valid.Cookie}`,
   };
 }
 
@@ -34,9 +39,9 @@ test("without a valid session, every route answers with the sign-in form and cha
   assert.equal(guarded.length, routes.length - 1);
   const cookies = await uselessCookies();
   const before = await everything();
-  const unknown = ["/admin/nope", "/admin/links/1/nope", "/admin/_headers"].map((path) => ({ method: "GET", path }));
+  const others = ["/admin/sign-in", "/admin/nope", "/admin/links/1/nope", "/admin/_headers"].map((path) => ({ method: "GET", path }));
   for (const [name, Cookie] of Object.entries(cookies)) {
-    for (const { method, path } of [...guarded, ...unknown, { method: "PUT", path: "/admin" }]) {
+    for (const { method, path } of [...guarded, ...others, { method: "PUT", path: "/admin" }]) {
       const form = method === "POST" ? {} : undefined;
       const response = await app.visit(path, { method, form, headers: { Cookie } });
       assert.equal(response.status, 401, `${method} ${path} with ${name}`);

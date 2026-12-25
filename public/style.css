@@ -55,7 +55,7 @@ a { color: var(--accent); }
 code { font-family: ui-monospace, monospace; }
 .error { color: var(--error); }
 
-/* Forms. Everything that can be tapped is at least 44 pixels high. */
+/* Forms. Fields and buttons are at least 44 pixels high. */
 
 label {
   display: block;

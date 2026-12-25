@@ -71,7 +71,7 @@ test("no response may be stored, and every page is locked down", async () => {
     assert.equal(response.headers.get("Referrer-Policy"), "same-origin", path);
     assert.equal(response.headers.get("Strict-Transport-Security"), "max-age=31536000", path);
     const policy = response.headers.get("Content-Security-Policy") ?? "";
-    for (const rule of ["default-src 'none'", "script-src 'self'", "form-action 'self'", "frame-ancestors 'none'"]) {
+    for (const rule of ["default-src 'none'", "script-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'"]) {
       assert.ok(policy.includes(rule), `${path}: ${rule}`);
     }
     assert.ok(!policy.includes("unsafe"), path);

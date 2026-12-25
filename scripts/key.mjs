@@ -13,4 +13,4 @@ const others = existsSync(file) ? readFileSync(file, "utf8").split("\n") : [];
 const lines = [...others.filter((line) => line !== "" && !line.startsWith("OWNER_KEY=")), `OWNER_KEY=${key}`];
 writeFileSync(file, lines.join("\n") + "\n", { mode: 0o600 });
 
-console.log(`Your local owner key, also saved in .dev.vars:\n\n  ${key}\n`);
+console.log(`Your local owner key, also saved in .dev.vars:\n\n  ${key}\n\nIf "npm run dev" is running, start it again.`);

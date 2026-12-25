@@ -30,6 +30,13 @@ test("without a usable owner key, the dashboard says how to make one and nobody 
   await app.changeKey(OWNER_KEY);
 });
 
+test("the number of a deleted link is never given to another one", async () => {
+  const insert = app.DB.prepare("INSERT INTO links (slug, destination, created_at) VALUES ('a', 'https://example.org/', 0) RETURNING id");
+  const first = await insert.first("id");
+  await app.DB.prepare("DELETE FROM links").run();
+  assert.notEqual(await insert.first("id"), first);
+});
+
 test("without tables, the dashboard says how to make them", async () => {
   const headers = await app.signIn();
   await app.DB.prepare("DROP TABLE sessions").run();

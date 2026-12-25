@@ -13,7 +13,7 @@
       "schedule": ["* * 1 * *"]
     },
     {
-      "description": "Node 24 is the oldest version that works. Raise it by hand, together with engines in package.json",
+      "description": "Node 24 is the oldest version we support. Raise it by hand, together with engines in package.json",
       "matchDepNames": ["node", "@types/node"],
       "matchUpdateTypes": ["major"],
       "enabled": false
