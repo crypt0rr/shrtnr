@@ -11,7 +11,7 @@ npm run key:local
 npm run dev
 ```
 
-The third command creates your local owner key and prints it. The last one creates the local tables and starts the app. Open the address it prints, normally <http://localhost:8787>, sign in with the key, paste a URL and follow your short link.
+The third command creates your local owner key and prints it. The last one creates the local tables and starts the app. Open the address it prints, normally <http://localhost:8787>, sign in with the key, paste a URL and copy your short link.
 
 - The key is saved in `.dev.vars`, and local data in `.wrangler/`. Git ignores both. To start with an empty database, stop the app and delete `.wrangler/`.
 - Safari before version 27 refuses the sign-in cookie on `http://localhost`. Use another browser there.
@@ -22,8 +22,11 @@ The third command creates your local owner key and prints it. The last one creat
 |---|---|
 | `npm run check` | Types, and that Wrangler can build the Worker |
 | `npm test` | Unit tests, and tests against the real Worker with a temporary database |
+| `npm run test:browser` | Pasting, copying and visiting a link in Chrome with only the keyboard |
 
-Both run on every pull request, without Cloudflare credentials. To run one file, use `node --test test/worker/gate.test.ts`.
+All of them run on every pull request, without Cloudflare credentials. To run one file, use `node --test test/worker/gate.test.ts`.
+
+The browser test uses your installed Chrome. If it can't find it, or you want to use Chromium, set `CHROME_PATH` to the program.
 
 `npm run smoke -- http://localhost:8787` checks a running app from the outside. It works the same for a deployed one.
 
@@ -54,5 +57,5 @@ Cloudflare first looks for a matching file in `public/`. The setting `assets.bas
 
 - **One store.** Everything is in the D1 database, and every visit to a short link looks there. A change applies to the very next visit, because there is no cache to wait for.
 - **Temporary redirects.** Short links answer with 302 and `no-store`. Browsers may keep a permanent redirect for good, and would then miss a changed destination.
-- **Plain pages.** `src/pages.ts` renders HTML with ordinary forms. Its `html` template escapes every value. After a form is saved, the Worker redirects, so a reload never sends it twice.
+- **Plain pages.** `src/pages.ts` renders HTML with ordinary forms. Its `html` template escapes every value. After a form is saved, the Worker redirects, so a reload never sends it twice. The only script in the browser is `public/app.js`, and everything except copying also works without it.
 - **Two reserved slugs.** Only `admin` and `cdn-cgi` can't be used. Put new addresses under `/admin/`, so this list never has to grow.

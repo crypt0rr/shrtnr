@@ -25,8 +25,35 @@ export async function createRandomLink(db: D1Database, destination: string, rand
   throw new Error("No free slug in five attempts");
 }
 
-export async function getLink(db: D1Database, id: number): Promise<Link | null> {
-  return db.prepare("SELECT id, slug, destination FROM links WHERE id = ?").bind(id).first<Link>();
+const PAGE_SIZE = 25;
+
+export interface List {
+  links: Link[];
+  /** Whether there are older links than these. */
+  more: boolean;
+}
+
+/** The newest links that match a search, or the first ones older than link `before`. An empty search matches all. */
+export async function listLinks(db: D1Database, search: string, before = Number.MAX_SAFE_INTEGER): Promise<List> {
+  const { text, address, slug } = searchTerms(search);
+  // instr() and not LIKE, which would give % and _ a special meaning.
+  const statement = db.prepare(
+    `SELECT id, slug, destination FROM links
+     WHERE id < ?1 AND (instr(slug, ?2) OR slug = ?3 OR instr(lower(destination), ?2)
+       OR instr(replace(lower(destination), '%27', ''''), ?4))
+     ORDER BY id DESC LIMIT ?5`,
+  );
+  const { results } = await statement.bind(before, text, slug, address, PAGE_SIZE + 1).all<Link>();
+  return { links: results.slice(0, PAGE_SIZE), more: results.length > PAGE_SIZE };
+}
+
+/** What to look for: the text itself, the way a saved address spells it, and the slug if it is a whole short link. */
+function searchTerms(search: string): { text: string; address: string; slug: string } {
+  const text = search.toLowerCase();
+  const address = URL.canParse(search) ? new URL(search).href : encodeURI(search);
+  const shortLink = /^(?:https?:\/\/)?[^/\s]+\/([^/?#\s]+)\/?(?:[?#].*)?$/.exec(text);
+  // A saved address has ' in its path, but %27 in its query. The search compares both as '.
+  return { text, address: address.toLowerCase().replaceAll("%27", "'"), slug: shortLink?.[1] ?? text };
 }
 
 /** Where a short link goes, or null if it is unknown, disabled or expired. */

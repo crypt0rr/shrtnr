@@ -1,6 +1,6 @@
 import { endSession, findSession, isKey, matchesKey, startSession } from "./auth.ts";
 import type { Env } from "./index.ts";
-import { createLink, createRandomLink, getLink } from "./links.ts";
+import { createLink, createRandomLink, listLinks } from "./links.ts";
 import * as pages from "./pages.ts";
 import { checkDestination, checkSlug } from "./validate.ts";
 
@@ -64,27 +64,31 @@ async function signOut({ env, session }: Context): Promise<Response> {
   return pages.redirect("/admin", 303, await endSession(env.DB, session));
 }
 
-/** The dashboard. `?new=12` shows link 12 at the top, right after it was made. */
-async function showLinks({ env, url }: Context): Promise<Response> {
-  const id = url.searchParams.get("new");
-  if (id === null) return pages.links({ origin: url.origin });
-  if (!/^[1-9]\d{0,14}$/.test(id)) return pages.badAddress();
-  return pages.links({ origin: url.origin, created: await getLink(env.DB, Number(id)) });
+/** The dashboard. `?q=` searches, `?before=12` lists what is older than link 12, and `?new=12` shows link 12 on top. */
+async function showLinks({ env, url }: Context, form?: pages.LinkForm, status?: 400 | 409): Promise<Response> {
+  const search = url.searchParams.get("q")?.trim() ?? "";
+  const ids = ["before", "new"].map((name) => url.searchParams.get(name));
+  if (ids.some((id) => id !== null && !/^[1-9]\d{0,14}$/.test(id))) return pages.badAddress();
+  const [before, created] = ids.map((id) => (id ? Number(id) : undefined));
+
+  const list = await listLinks(env.DB, search, before);
+  return pages.links({ origin: url.origin, search, before, created, ...list, ...form }, status);
 }
 
-async function addLink({ request, env, url }: Context): Promise<Response> {
+async function addLink(context: Context): Promise<Response> {
+  const { request, env, url } = context;
   const form = await readForm(request);
   if (!form) return pages.formTooLarge();
   const destination = checkDestination(form.get("destination") ?? "", url.hostname);
   const slug = checkSlug(form.get("slug") ?? "");
-  if (destination.error || slug.error) return pages.links({ origin: url.origin, destination, slug }, 400);
+  if (destination.error || slug.error) return showLinks(context, { destination, slug }, 400);
 
   const id = slug.value
     ? await createLink(env.DB, slug.value, destination.value)
     : await createRandomLink(env.DB, destination.value);
   if (id !== null) return pages.redirect(`/admin?new=${id}`, 303);
   const taken = { value: slug.value, error: pages.slugTaken(url.origin, slug.value) };
-  return pages.links({ origin: url.origin, destination, slug: taken }, 409);
+  return showLinks(context, { destination, slug: taken }, 409);
 }
 
 const MAX_FORM_BYTES = 32 * 1024;

@@ -15,11 +15,13 @@
     "key": "node scripts/key.mjs",
     "key:local": "node scripts/key.mjs --local",
     "smoke": "node scripts/smoke.mjs",
-    "check": "wrangler types --include-env=false && tsc && wrangler deploy --dry-run",
-    "test": "node --test \"test/unit/*.test.ts\" \"test/worker/*.test.ts\""
+    "check": "wrangler types --include-env=false && tsc && tsc -p tsconfig.app.json && wrangler deploy --dry-run",
+    "test": "node --test \"test/unit/*.test.ts\" \"test/worker/*.test.ts\"",
+    "test:browser": "node --test \"test/browser/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "playwright-core": "1.66.1",
     "typescript": "7.1.2",
     "wrangler": "4.177.0"
   }
