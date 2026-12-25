@@ -24,7 +24,7 @@ test("the owner key opens the dashboard for seven days", async () => {
 
   const dashboard = await app.visit("/admin", { headers: { Cookie: cookieOf(response) } });
   assert.equal(dashboard.status, 200);
-  assert.match(await dashboard.text(), /No links yet/);
+  assert.match(await dashboard.text(), /<h1>Shorten a link<\/h1>/);
 });
 
 test("the database never holds the cookie's value", async () => {
@@ -40,7 +40,7 @@ test("a wrong or missing key is refused, and what was typed is not repeated", as
     const page = await response.text();
     assert.equal(response.status, status, key);
     assert.equal(response.headers.get("Set-Cookie"), null);
-    assert.match(page, /id="error"/);
+    assert.match(page, /id="key-error"/);
     assert.ok(!page.includes("wrong-key") && !page.includes(OWNER_KEY));
   }
   assert.equal((await app.visit("/admin/sign-in", { form: {} })).status, 400);

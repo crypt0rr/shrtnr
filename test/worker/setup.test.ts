@@ -25,6 +25,7 @@ test("without a usable owner key, the dashboard says how to make one and nobody 
       assert.equal(response.headers.get("Retry-After"), "60");
       assert.match(await response.text(), /npm run key/);
     }
+    assert.equal((await app.visit("/no-such-link")).status, 404, "short links don't need the key");
   }
   assert.equal(await app.DB.prepare("SELECT count(*) AS n FROM sessions").first("n"), 0);
   await app.changeKey(OWNER_KEY);

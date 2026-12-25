@@ -1,4 +1,7 @@
 // Every page and redirect the app can send. The headers they share are in index.ts.
+import type { Link } from "./links.ts";
+
+// Building blocks
 
 /** Text that is safe to put in a page as it is. Only the `html` template makes it. */
 class Html {
@@ -50,14 +53,32 @@ function message(status: number, title: string, text: Value, headers?: Record<st
 </main>`, headers);
 }
 
+/** What is in a field, and what is wrong with it. */
+interface Field {
+  value?: string;
+  error?: Value;
+}
+
+/** A labelled input. Its error and hint are tied to it, so screen readers read them too. */
+function input(label: string, name: string, attributes: Html, { value, error }: Field = {}, hint?: string): Html {
+  const notes = [error && `${name}-error`, hint && `${name}-hint`].filter(Boolean).join(" ");
+  return html`<label for="${name}">${label}</label>
+<input id="${name}" name="${name}" value="${value}" ${attributes} ${
+    error && html`aria-invalid="true"`} ${notes && html`aria-describedby="${notes}"`}>
+${error && html`<p id="${name}-error" class="error">${error}</p>`}
+${hint && html`<p id="${name}-hint" class="hint">${hint}</p>`}`;
+}
+
+/** For text that isn't prose. It stops a phone's keyboard from changing what is typed. */
+const VERBATIM = html`autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false"`;
+const RETRY = { "Retry-After": "60" };
+const BACK = html`<a href="/admin">Back to your links</a>`;
+
 export function redirect(location: string, status: 302 | 303 | 308, cookie?: string): Response {
   const headers = new Headers({ Location: location });
   if (cookie) headers.set("Set-Cookie", cookie);
   return new Response(null, { status, headers });
 }
-
-const RETRY = { "Retry-After": "60" };
-const BACK = html`<a href="/admin">Back to your links</a>`;
 
 // For everyone
 
@@ -85,28 +106,57 @@ export function signIn(status: 400 | 401, error?: string): Response {
 <h1>Sign in</h1>
 <form method="post" action="/admin/sign-in">
 <input name="username" value="owner" autocomplete="username" hidden readonly>
-<label for="key">Owner key</label>
-<input id="key" name="key" type="password" autocomplete="current-password" required autofocus
-  ${error && html`aria-invalid="true" aria-describedby="error"`}>
-${error && html`<p id="error" class="error">${error}</p>`}
+${input("Owner key", "key", html`type="password" autocomplete="current-password" required autofocus`, { error })}
 <button>Sign in</button>
 </form>
 </main>`);
 }
 
-export function links(): Response {
-  return page(200, "Links", html`<header>
+interface LinksView {
+  /** Where short links live: the address the dashboard is open on. */
+  origin: string;
+  /** The link that was just made. */
+  created?: Link | null;
+  /** The form as it was sent, if something was wrong with it. */
+  destination?: Field;
+  slug?: Field;
+}
+
+export function links({ origin, created, destination, slug }: LinksView, status: 200 | 400 | 409 = 200): Response {
+  const autofocus = html`autofocus`;
+  const focusSlug = slug?.error && !destination?.error;
+  return page(status, "Links", html`<header>
 <a href="/admin" class="logo"><img src="/admin/icon.svg" alt="" width="24" height="24">shrtnr</a>
 <form method="post" action="/admin/sign-out"><button class="quiet">Sign out</button></form>
 </header>
 <main>
-<h1>Links</h1>
-<p>No links yet.</p>
+${created && html`<section class="card" aria-label="Your new short link">
+<a href="${origin}/${created.slug}" class="short" autofocus>${origin}/${created.slug}</a>
+<p class="hint">Opens ${created.destination}</p>
+</section>`}
+<h1>Shorten a link</h1>
+<form method="post" action="/admin/links" novalidate>
+${input("Destination", "destination", html`type="url" placeholder="https://" ${VERBATIM} ${!created && !focusSlug && autofocus}`, destination)}
+<details ${slug?.value && html`open`}>
+<summary>Options</summary>
+${input("Custom slug", "slug", html`${VERBATIM} ${focusSlug && autofocus}`, slug, `The part after ${origin}/. Leave it empty for a random one.`)}
+</details>
+<button>Shorten</button>
+</form>
 </main>`);
+}
+
+/** The error for a slug that already belongs to another link. */
+export function slugTaken(origin: string, slug: string): Html {
+  return html`<a href="${origin}/${slug}">${slug}</a> already exists. Choose another slug.`;
 }
 
 export function notFound(): Response {
   return message(404, "Page not found", BACK);
+}
+
+export function badAddress(): Response {
+  return message(400, "This address isn’t right", BACK);
 }
 
 export function foreignForm(): Response {

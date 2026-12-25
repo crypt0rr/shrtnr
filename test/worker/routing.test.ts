@@ -35,6 +35,7 @@ test("addresses in the dashboard", async () => {
     ["HEAD", "/admin", 200, null],
     ["GET", "/admin/sign-in", 302, "/admin"],
     ["GET", "/admin/sign-out", 302, "/admin"],
+    ["GET", "/admin/links", 302, "/admin"],
     ["GET", "/admin/nope", 404, null],
     ["PUT", "/admin/nope", 404, null],
   ];
@@ -43,7 +44,7 @@ test("addresses in the dashboard", async () => {
     assert.equal(response.status, status, `${method} ${path}`);
     assert.equal(response.headers.get("Location"), location, `${method} ${path}`);
   }
-  for (const [path, allow] of [["/admin", "GET, HEAD"], ["/admin/sign-out", "GET, HEAD, POST"]] as const) {
+  for (const [path, allow] of [["/admin", "GET, HEAD"], ["/admin/links", "GET, HEAD, POST"]] as const) {
     const response = await app.visit(path, { method: "DELETE", headers });
     assert.equal(response.status, 405);
     assert.equal(response.headers.get("Allow"), allow);
