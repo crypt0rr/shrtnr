@@ -86,7 +86,7 @@ Then short links stop working, and `npm run deploy` advises you to create a new 
 3. Within 7 days, bring that database back with Cloudflare's other command-line tool:
 
    ```sh
-   npx cf auth login
+   npx cf auth login --scopes account:read user:read d1:write
    npx cf d1 undelete THE-DATABASE-ID
    ```
 
@@ -108,7 +108,7 @@ npm run key
 
 Within about a minute, this signs out every browser. Your links stay as they are. Do it when you lost the key, or when somebody else may have it.
 
-After losing a computer, start in your [Cloudflare profile](https://dash.cloudflare.com/profile). Revoke that computer under **Sessions**, and Wrangler under [**Connected Applications**](https://dash.cloudflare.com/profile/access-management/authorization), also `cf` if it is there. Then run `git clone` and `npm ci` from the [README](../README.md#deploy-it) on another computer, and `npm run key`.
+After losing a computer, start in your [Cloudflare profile](https://dash.cloudflare.com/profile). Revoke that computer under **Sessions**, and Wrangler under [**Connected Applications**](https://dash.cloudflare.com/profile/access-management/authorization), also `cf` if it is there. Then run `git clone`, `npm ci` and `npm run login` from the [README](../README.md#deploy-it) on another computer, and `npm run key`.
 
 Whoever controls your Cloudflare account controls the app, so protect that account with two-factor sign-in.
 
@@ -186,6 +186,6 @@ npx wrangler delete
 npx wrangler d1 delete DB
 ```
 
-All your short links stop working at once.
+All your short links stop working at once. If the first command ends with an error about `kv/namespaces`, the app is gone all the same. The error is only about a permission that `npm run login` doesn't ask for.
 
 If you used your own domain, open it in the Cloudflare dashboard. Delete the rate limiting rule, if you made one. Under **SSL/TLS** > **Edge Certificates**, delete only the certificate for the name you used, such as `go.example.com`. If you used the domain itself, that is the one of type **Advanced**.

@@ -49,12 +49,13 @@ Use a second clone, and change **both** `name` and `database_name` in its `wrang
 
 ```sh
 npm ci
+npm run login
 npx wrangler d1 create shrtnr-test --update-config=false
 npm run deploy
 npm run key
 ```
 
-The second command needs the new `database_name`. Don't use `npm run db:create` here, because it always creates a database called `shrtnr`.
+Create the database with the new `database_name`, here `shrtnr-test`. Don't use `npm run db:create` here, because it always creates a database called `shrtnr`.
 
 ## How it fits together
 
