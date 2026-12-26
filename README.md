@@ -21,15 +21,17 @@ To keep the database in the EU, use `npm run db:create -- --jurisdiction eu` ins
 git clone https://github.com/crypt0rr/shrtnr.git
 cd shrtnr
 npm ci
+npm run login
 npm run db:create
 npm run deploy
 npm run key
 ```
 
-- `npm run db:create` opens your browser to sign in to Cloudflare, and then creates the database.
+- `npm run login` opens your browser to sign in to Cloudflare. It asks only for what this app needs: access to Workers and D1, Cloudflare's database. If you already use Wrangler, Cloudflare's command-line tool, skip this step. It would replace the sign-in you have.
+- `npm run db:create` creates the database.
 - `npm run deploy` creates the tables, uploads the app and prints its address. A new Cloudflare account first asks you to choose a `workers.dev` name, which becomes part of your short links. You can use your own domain later, and links that you shared before keep working.
 - `npm run key` creates your owner key and shows it once. Save it in your password manager. You sign in with it.
-- Wrangler, Cloudflare's command-line tool, prints some advice that you can ignore: to install `cf`, to remove `--remote`, and to add a configuration.
+- Wrangler prints some advice that you can ignore: to install `cf`, to remove `--remote`, and to add a configuration.
 
 ## Your first short link
 

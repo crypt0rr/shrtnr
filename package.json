@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "wrangler d1 migrations apply DB --local --force && wrangler dev",
+    "login": "wrangler login --scopes account:read user:read workers_scripts:write d1:write workers_tail:read",
     "db:create": "wrangler d1 create shrtnr --update-config=false",
     "deploy": "wrangler d1 migrations apply DB --remote --force && wrangler deploy",
     "key": "node scripts/key.mjs",

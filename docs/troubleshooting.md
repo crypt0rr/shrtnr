@@ -8,9 +8,11 @@
 
 **"… running scripts is disabled on this system".** This is Windows PowerShell. Use the Command Prompt instead.
 
-**"Timed out waiting for authorization code".** You have two minutes to sign in to Cloudflare, and the browser must run on the same computer as the command. If it doesn't, for example because you work over SSH, run `npx wrangler login --device`. It shows an address and a code that you can use in any browser. Then try again.
+**Cloudflare asks for a long list of permissions.** You weren't signed in, so another command started the sign-in and asks for everything that Wrangler can do. Choose **Cancel**, and run `npm run login` first. It asks only for what this app needs.
 
-**"Couldn't find a D1 DB named 'shrtnr'".** On a new installation, run `npm run db:create` first. If you did, or if your short links still work, Wrangler is using another Cloudflare account. Run `npx wrangler logout`, try again and choose the right one. If your short links have stopped working, the database is gone. See [If the database was deleted](operations.md#if-the-database-was-deleted), and don't create a new one.
+**"Timed out waiting for authorization code".** You have two minutes to sign in to Cloudflare, and the browser must run on the same computer as the command. If it doesn't, for example because you work over SSH, run `npm run login -- --device`. It shows an address and a code that you can use in any browser. Then try again.
+
+**"Couldn't find a D1 DB named 'shrtnr'".** On a new installation, run `npm run db:create` first. If you did, or if your short links still work, Wrangler is using another Cloudflare account. Run `npx wrangler logout` and `npm run login`. Then try again and choose the right one. If your short links have stopped working, the database is gone. See [If the database was deleted](operations.md#if-the-database-was-deleted), and don't create a new one.
 
 **"A database with that name already exists".** You have already created it. Go on with `npm run deploy`.
 
