@@ -188,4 +188,4 @@ npx wrangler d1 delete DB
 
 All your short links stop working at once.
 
-If you used your own domain, open it in the Cloudflare dashboard. Delete the rate limiting rule, if you made one. Under **SSL/TLS** > **Edge Certificates**, delete only the certificate for the name you used, such as `go.example.com`.
+If you used your own domain, open it in the Cloudflare dashboard. Delete the rate limiting rule, if you made one. Under **SSL/TLS** > **Edge Certificates**, delete only the certificate for the name you used, such as `go.example.com`. If you used the domain itself, that is the one of type **Advanced**.

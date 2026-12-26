@@ -2,15 +2,19 @@
 
 Your short links start on a `workers.dev` address. On your own domain they are shorter and look like yours, for example `https://go.example.com/guide`.
 
-You need the app, deployed and working, and a domain in the same Cloudflare account. If your domain isn't there yet, [add it to Cloudflare](https://developers.cloudflare.com/dns/zone-setups/full-setup/) first. Then choose a name that you don't use for anything else, such as `go.example.com`.
+You need the app, deployed and working, and a domain in the same Cloudflare account. If your domain isn't there yet, [add it to Cloudflare](https://developers.cloudflare.com/dns/zone-setups/full-setup/) first. Then choose a name that has no website yet, such as `go.example.com`. If you have a domain just for short links, use the domain itself. Its email keeps working, unless its `MX` record points to the domain itself.
 
 ## Add the domain
 
 1. In the Cloudflare dashboard, open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) and select `shrtnr`.
-2. Go to **Settings** > **Domains & Routes** > **Add** > **Custom Domain**.
-3. Enter the name, such as `go.example.com`, and select **Add Custom Domain**.
+2. Open the **Domains** tab and select **Add Domain**.
+3. Choose your domain, such as `example.com`. Cloudflare finds nothing if you type the full name `go.example.com` here.
+4. Under **Subdomain**, enter `go`. Leave it empty to use the domain itself.
+5. Under **Enable for**, choose **Production**. Then select **Add domain**.
 
-Cloudflare creates the DNS record and the certificate. This can take a few minutes. If Cloudflare refuses the name because it already has a DNS record, delete that record first, but only if nothing uses it.
+Cloudflare creates the DNS record and the certificate. Give it a few minutes before you open the address. If you are too early, your network can remember for up to 30 minutes that the address doesn't exist.
+
+If Cloudflare refuses the name because it already has a DNS record, open your domain and go to **DNS** > **Records**. Delete the `A`, `AAAA` or `CNAME` record for that name, but only if nothing uses it, and add the domain again. A domain that is new to Cloudflare often has such a record for the parking page of the company where you bought it.
 
 ## Check it
 
@@ -18,12 +22,12 @@ Cloudflare creates the DNS record and the certificate. This can take a few minut
 2. Bookmark this page. The dashboard copies links for the address you open it on.
 3. Run `npm run smoke -- https://go.example.com` in the project folder.
 
-There is nothing to change in the app, and later deployments leave your domain alone. The links you have already shared keep working, because the `workers.dev` address stays. It opens the same links and the same dashboard.
+There is nothing to change in the app. Later deployments leave your domain alone, even though `npm run deploy` only shows the `workers.dev` address. That address stays, so the links you have already shared keep working. It opens the same links and the same dashboard.
 
 ## Good to know
 
 - Certificates are listed in public, so anybody can find the name of your address. Your owner key protects the dashboard, not a secret address.
-- To stop using the domain, remove it under **Domains & Routes**. All short links on it stop working. The certificate for `go.example.com` stays until you delete it under **SSL/TLS** > **Edge Certificates**.
+- To stop using the domain, remove it on the **Domains** tab. All short links on it stop working. The certificate for `go.example.com` stays until you delete it under **SSL/TLS** > **Edge Certificates**. If you used the domain itself, delete the certificate of type **Advanced**. The **Universal** one also serves your subdomains.
 
 ## Optional: slow down a flood
 

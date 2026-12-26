@@ -2,7 +2,7 @@
 
 ## Run it on your computer
 
-You need Git and Node 24 or later. You don't need a Cloudflare account.
+You need Git 2.30 or later and Node 24 or later. You don't need a Cloudflare account.
 
 ```sh
 git clone https://github.com/crypt0rr/shrtnr.git

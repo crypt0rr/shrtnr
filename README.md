@@ -11,7 +11,7 @@ Paste a long address and copy a short one. You can choose its last part, the slu
 ## What you need
 
 - A [Cloudflare account](https://dash.cloudflare.com/sign-up). The free plan is enough to start.
-- [Git](https://git-scm.com/downloads), and [Node](https://nodejs.org/) 24 or later.
+- [Git](https://git-scm.com/downloads) 2.30 or later, and [Node](https://nodejs.org/) 24 or later.
 
 ## Deploy it
 

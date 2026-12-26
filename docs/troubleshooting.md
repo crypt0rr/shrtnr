@@ -8,11 +8,13 @@
 
 **"… running scripts is disabled on this system".** This is Windows PowerShell. Use the Command Prompt instead.
 
+**"Timed out waiting for authorization code".** You have two minutes to sign in to Cloudflare, and the browser must run on the same computer as the command. If it doesn't, for example because you work over SSH, run `npx wrangler login --device`. It shows an address and a code that you can use in any browser. Then try again.
+
 **"Couldn't find a D1 DB named 'shrtnr'".** On a new installation, run `npm run db:create` first. If you did, or if your short links still work, Wrangler is using another Cloudflare account. Run `npx wrangler logout`, try again and choose the right one. If your short links have stopped working, the database is gone. See [If the database was deleted](operations.md#if-the-database-was-deleted), and don't create a new one.
 
 **"A database with that name already exists".** You have already created it. Go on with `npm run deploy`.
 
-**The new address doesn't open.** Wait a few minutes. A new `workers.dev` name or domain needs some time.
+**The new address doesn't open.** Wait a few minutes. A new `workers.dev` name or domain needs some time. If you opened the address too early, your network can remember for up to 30 minutes that it doesn't exist.
 
 **"The database … could not be found".** You created a new database after the old one was lost. See [If the database was deleted](operations.md#if-the-database-was-deleted).
 
@@ -39,3 +41,5 @@
 **Visitors see "Error 1027".** The app used up the free plan's requests for today. It works again at midnight UTC. See [Costs and limits](operations.md#costs-and-limits).
 
 **A link shows no clicks.** Only visits in a browser count. See [What counts](operations.md#what-counts). If the dashboard says that counting is switched off, `npx wrangler secret delete COUNT_CLICKS` switches it on.
+
+**A monitoring service or the smoke test reports a problem, but a browser opens your short links.** On your own domain, Cloudflare's Bot Fight Mode may be on. It can stop programs that aren't browsers. Open the domain in the Cloudflare dashboard and switch it off under **Security** > **Settings**.
