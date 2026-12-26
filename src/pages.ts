@@ -1,5 +1,5 @@
 // Every page and redirect the app can send. The headers they share are in index.ts.
-import { type Link, type List, status as statusOf } from "./links.ts";
+import { type Day, type Link, type List, status as statusOf } from "./links.ts";
 import { utcDay } from "./validate.ts";
 
 // Building blocks
@@ -157,6 +157,8 @@ export interface NewLinkForm {
 interface LinksView extends List, Partial<NewLinkForm> {
   /** Where short links live: the address the dashboard is open on. */
   origin: string;
+  /** Whether new clicks are counted. */
+  counting: boolean;
   search: string;
   /** The links listed are older than this one. */
   before?: number;
@@ -189,7 +191,7 @@ ${list(view)}`);
 }
 
 /** The list, with the search and the way to older links. The links to it end in #links, to skip the form above it. */
-function list({ origin, links, more, search, before }: LinksView): Html {
+function list({ origin, counting, links, more, search, before }: LinksView): Html {
   const address = (last?: number) => {
     const query = new URLSearchParams();
     if (search) query.set("q", search);
@@ -206,16 +208,18 @@ ${input("Search", "q", html`type="search" ${VERBATIM}`, { value: search }, "", "
 <button class="quiet">Search</button>
 </form>`}
 ${links.length === 0 ? html`<p>${none}</p>` : html`<table>
-<thead><tr><th>Short link</th><th>Destination</th><th>Status</th><th><span class="unseen">Manage</span></th></tr></thead>
+<thead><tr><th>Short link</th><th>Destination</th><th>Status</th><th class="number">Clicks</th><th><span class="unseen">Manage</span></th></tr></thead>
 <tbody>
 ${links.map((link) => html`<tr>
 <td>${shortLink(origin, link)}</td>
 <td><div class="destination">${link.destination}</div></td>
 <td>${statusOf(link)}</td>
+<td class="number">${number(link.clicks)}</td>
 <td><a href="/admin/links/${link.id}" class="tap">Manage<span class="unseen"> ${link.slug}</span></a></td>
 </tr>
 `)}</tbody>
-</table>`}
+</table>
+${aboutClicks(counting)}`}
 ${(before || more) && html`<nav aria-label="Pages of links">
 ${before && html`<a href="${address()}" class="tap">Newest links</a>`}
 ${more && html`<a href="${address(links.at(-1)?.id)}" class="tap">Older links</a>`}
@@ -232,6 +236,16 @@ function shortLink(origin: string, { slug }: Link, focus?: Html): Html {
 </div>`;
 }
 
+/** What the numbers mean. */
+function aboutClicks(counting: boolean): Html {
+  return html`<p class="hint">A click is a visit in a browser. Most bots and link previews don’t count.
+${!counting && "Counting is switched off, so new visits aren’t added."}</p>`;
+}
+
+function number(value: number): string {
+  return value.toLocaleString("en");
+}
+
 /** The error for a slug that already belongs to another link. */
 export function slugTaken(slug: string, id: number | null): Html {
   return html`${id ? html`<a href="/admin/links/${id}">${slug}</a>` : slug} already exists. Choose another slug.`;
@@ -239,7 +253,10 @@ export function slugTaken(slug: string, id: number | null): Html {
 
 interface LinkView {
   origin: string;
+  counting: boolean;
   link: Link;
+  /** Its latest clicks, oldest day first. */
+  days: Day[];
   /** The form as it was sent, if something was wrong with it. */
   form?: { destination: Field; expires: Field; enabled: boolean };
   /** An edit was just saved. */
@@ -249,7 +266,8 @@ interface LinkView {
 }
 
 /** The page where the owner manages one link. */
-export function link({ origin, link, form, saved, changed }: LinkView, status: 200 | 400 | 409 = 200): Response {
+export function link(view: LinkView, status: 200 | 400 | 409 = 200): Response {
+  const { origin, link, form, saved, changed } = view;
   const { destination, expires, enabled } = form ?? {
     destination: { value: link.destination },
     expires: { value: link.expires_on ?? "" },
@@ -275,6 +293,7 @@ ${expiryInput(expires, focus)}
 <p id="enabled-hint" class="hint">Switch this off to stop the link without losing it.</p>
 <button>Save</button>
 </form>
+${clicks(view)}
 <details class="remove">
 <summary>Delete</summary>
 <p>You can’t undo this. If you ever use this slug again, old copies of the link will open the new destination.
@@ -282,6 +301,36 @@ To only stop the link, switch off Active instead.</p>
 <form method="post" action="/admin/links/${link.id}/delete"><button class="danger">Delete this link</button></form>
 </details>
 <p>${BACK}</p>`);
+}
+
+/** How often a link was used: the numbers, a chart with one column per day, and a list for exact values. */
+function clicks({ counting, link, days }: LinkView): Html {
+  const counts = days.map((day) => day.count);
+  const recent = counts.reduce((sum, count) => sum + count);
+  const most = Math.max(...counts);
+  const text = ({ day, count }: Day) => `${day}: ${number(count)}`;
+  const column = (day: Day, i: number) => {
+    const height = Math.ceil((100 * day.count) / most); // rounded up, so that a single click still shows
+    // The first rectangle is the whole day, to point at. The second one goes on below the chart, to hide its lower corners.
+    return html`<g><title>${text(day)}</title><rect x="${i}" width="1" height="100"/>
+<rect x="${i + 0.1}" y="${100 - height}" width="0.8" height="${height + 5}" rx="0.1" ry="3"/></g>
+`;
+  };
+  return html`<section class="clicks">
+<h2>Clicks</h2>
+<p>${number(link.clicks)} in total, ${number(recent)} in the last ${days.length} days.</p>
+${recent > 0 && html`<div class="chart" role="img" aria-label="A chart of the clicks per day. The list below it has the numbers.">
+<span>${number(most)}</span>
+<svg viewBox="0 0 ${days.length} 100" preserveAspectRatio="none">
+${days.map(column)}</svg>
+<span>${days[0]?.day}</span><span>${days.at(-1)?.day}</span>
+</div>
+<details>
+<summary>Clicks per day, in UTC</summary>
+<ul>${days.filter((day) => day.count > 0).reverse().map((day) => html`<li>${text(day)}</li>`)}</ul>
+</details>`}
+${aboutClicks(counting)}
+</section>`;
 }
 
 export function notFound(): Response {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import worker, { describeError, httpsAddress } from "../../src/index.ts";
+import { describeError } from "../../src/errors.ts";
+import worker, { httpsAddress } from "../../src/index.ts";
 
 test("plain http goes to https, except on this computer", () => {
   const cases: [string, string | null][] = [
@@ -31,7 +32,7 @@ test("with the database unavailable, the dashboard says so and the log stays pri
   };
   const env = { DB: { prepare: fail } as unknown as D1Database, OWNER_KEY: "k".repeat(43) };
   const headers = { Cookie: `__Host-session=${"A".repeat(43)}` };
-  const response = await worker.fetch(new Request("http://localhost/admin", { headers }), env);
+  const response = await worker.fetch(new Request("http://localhost/admin", { headers }), env, {} as ExecutionContext);
   assert.equal(response.status, 503);
   assert.equal(response.headers.get("Retry-After"), "60");
   assert.match(await response.text(), /Storage is unavailable/);

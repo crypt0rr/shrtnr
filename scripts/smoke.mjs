@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { text } from "node:stream/consumers";
+import { setTimeout } from "node:timers/promises";
 import { routes } from "../src/admin.ts";
 
 const address = URL.parse(process.argv[2] ?? "");
@@ -59,7 +60,7 @@ if (key) {
     assert.equal((await visit("/admin", { headers: { Cookie } })).status, 200);
   });
   if (signedIn) {
-    await check("a link can be made, followed, changed, disabled and deleted", () => tryLink(Cookie));
+    await check("a link can be made, followed, counted, changed, disabled and deleted", () => tryLink(Cookie));
     await check("signing out ends the session", async () => {
       assert.equal((await visit("/admin/sign-out", { form: {}, headers: { Cookie } })).status, 303);
       assert.equal((await visit("/admin", { headers: { Cookie } })).status, 401);
@@ -74,6 +75,7 @@ async function tryLink(Cookie) {
   const slug = "smoke-test";
   const start = "https://example.com/smoke?test=";
   const send = (path, form) => visit(path, { form, headers: { Cookie } });
+  const read = async (path) => (await visit(path, { headers: { Cookie } })).text();
   const expectLink = async (when, status, location = null) => {
     const response = await visit(`/${slug}?from=smoke`);
     assert.equal(response.status, status, `${when}, the short link answered ${response.status}`);
@@ -83,7 +85,7 @@ async function tryLink(Cookie) {
   let made = await send("/admin/links", { destination: `${start}1#ok`, slug });
   if (made.status === 409) {
     const old = (await made.text()).match(/id="slug-error"[^>]*><a href="([^"]+)"/)?.[1];
-    const page = old && (await (await visit(old, { headers: { Cookie } })).text());
+    const page = old && (await read(old));
     assert.ok(page?.includes(`value="${start}`), `there is a link called ${slug} that isn't from this check`);
     await send(`${old}/delete`, {});
     made = await send("/admin/links", { destination: `${start}1#ok`, slug });
@@ -92,6 +94,16 @@ async function tryLink(Cookie) {
   const page = `/admin/links/${made.headers.get("Location").split("=")[1]}`;
   try {
     await expectLink("after saving it", 302, `${start}1#ok`);
+    if ((await read(page)).includes("Counting is switched off")) {
+      console.log("skip  counting a click, because that is switched off");
+    } else {
+      await visit(`/${slug}`, { headers: { "Sec-Fetch-Dest": "document" } }); // as a browser does
+      // The app counts a click after it has answered.
+      for (let tries = 0; !(await read(page)).includes("<p>1 in total"); tries++) {
+        assert.ok(tries < 10, "a click wasn't counted");
+        await setTimeout(500);
+      }
+    }
     assert.equal((await send(page, { version: "1", destination: `${start}2`, enabled: "on" })).status, 303);
     await expectLink("after changing it", 302, `${start}2`);
     assert.equal((await send(page, { version: "2", destination: `${start}2` })).status, 303);

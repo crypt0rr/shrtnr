@@ -28,7 +28,7 @@ All of them run on every pull request, without Cloudflare credentials. To run on
 
 The browser test uses your installed Chrome. If it can't find it, or you want to use Chromium, set `CHROME_PATH` to the program.
 
-`npm run smoke -- http://localhost:8787` checks a running app from the outside. It works the same for a deployed one. If you give it the owner key, it also makes a link called `smoke-test`, changes it and deletes it.
+`npm run smoke -- http://localhost:8787` checks a running app from the outside. It works the same for a deployed one. If you give it the owner key, it also makes a link called `smoke-test`, visits it, changes it and deletes it.
 
 A new dashboard address belongs in the route table in `src/admin.ts`. `test/worker/gate.test.ts` reads that table, so it checks at once that nobody can use the new address without signing in.
 
@@ -57,5 +57,6 @@ Cloudflare first looks for a matching file in `public/`. The setting `assets.bas
 
 - **One store.** Everything is in the D1 database, and every visit to a short link looks there. A change applies to the very next visit, because there is no cache to wait for.
 - **Temporary redirects.** Short links answer with 302 and `no-store`. Browsers may keep a permanent redirect for good, and would then miss a changed destination.
+- **Counting never gets in the way.** A click is counted after the visitor has been sent on, with a single write and without a second try. If that fails, the link still works, and the error is in the log.
 - **Plain pages.** `src/pages.ts` renders HTML with ordinary forms. Its `html` template escapes every value. After a form is saved, the Worker redirects, so a reload never sends it twice. The only script in the browser is `public/app.js`, and everything except copying also works without it.
 - **Two reserved slugs.** Only `admin` and `cdn-cgi` can't be used. Put new addresses under `/admin/`, so this list never has to grow.

@@ -9,7 +9,7 @@ after(() => app.close());
 test("a new owner key ends every session", async () => {
   const headers = await app.signIn();
   assert.equal((await app.visit("/admin", { headers })).status, 200);
-  await app.changeKey("n".repeat(43));
+  await app.setSecrets({ OWNER_KEY: "n".repeat(43) });
   assert.equal((await app.visit("/admin", { headers })).status, 401);
   assert.equal((await app.visit("/admin/sign-in", { form: { key: OWNER_KEY } })).status, 401);
   assert.equal((await app.visit("/admin/sign-in", { form: { key: "n".repeat(43) } })).status, 303);
@@ -18,7 +18,7 @@ test("a new owner key ends every session", async () => {
 test("without a usable owner key, the dashboard says how to make one and nobody can sign in", async () => {
   await app.DB.prepare("DELETE FROM sessions").run();
   for (const key of ["", "too-short"]) {
-    await app.changeKey(key);
+    await app.setSecrets({ OWNER_KEY: key });
     for (const visit of [app.visit("/admin"), app.visit("/admin/sign-in", { form: { key } })]) {
       const response = await visit;
       assert.equal(response.status, 503, key);
@@ -28,7 +28,7 @@ test("without a usable owner key, the dashboard says how to make one and nobody 
     assert.equal((await app.visit("/no-such-link")).status, 404, "short links don't need the key");
   }
   assert.equal(await app.DB.prepare("SELECT count(*) AS n FROM sessions").first("n"), 0);
-  await app.changeKey(OWNER_KEY);
+  await app.setSecrets({});
 });
 
 test("without tables, the dashboard says how to make them", async () => {
