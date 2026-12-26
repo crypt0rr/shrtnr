@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { createLink, getLink } from "../../src/links.ts";
+import { createLink, getLink, updateLink } from "../../src/links.ts";
 import { utcDay } from "../../src/validate.ts";
 import { type App, startApp } from "../harness.ts";
 
@@ -126,9 +126,11 @@ test("a page that was opened before a change can't undo that change", async () =
 test("of three simultaneous edits, one is saved and the others are refused", async () => {
   const id = await make("guide");
   const destinations = [1, 2, 3].map((n) => `https://example.org/${n}`);
-  const responses = await Promise.all(destinations.map((destination) => edit(id, { destination })));
-  assert.deepEqual(responses.map((response) => response.status).sort(), [303, 409, 409]);
-  assert.equal(await follow("guide"), destinations[responses.findIndex((response) => response.status === 303)]);
+  // Not over HTTP, because there the first request is usually done before the others start.
+  const save = (destination: string) => updateLink(app.DB, { id, version: 1, destination, expires_on: null, enabled: true });
+  const saved = await Promise.all(destinations.map(save));
+  assert.deepEqual(saved.toSorted(), [false, false, true]);
+  assert.equal(await follow("guide"), destinations[saved.indexOf(true)]);
 });
 
 test("mistakes in an edit keep the form as it was sent, and change nothing", async () => {
