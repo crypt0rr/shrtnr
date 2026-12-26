@@ -63,13 +63,14 @@ test("only opening a link in a browser counts, and each visit counts once", asyn
   }
 });
 
-test("a click writes exactly one row, also the first one of a day", async () => {
+test("a click writes exactly one row, and clicks at the same moment all count", async () => {
   const id = await make("guide");
   for (const day of ["2026-12-25", "2026-12-25", "2026-12-26"]) {
     assert.equal((await countClick(app.DB, id, day)).meta.rows_written, 1, day);
   }
+  await Promise.all([1, 2, 3].map(() => countClick(app.DB, id, "2026-12-27")));
   const { results } = await app.DB.prepare("SELECT day, count FROM clicks ORDER BY day").all();
-  assert.deepEqual(results, [{ day: "2026-12-25", count: 2 }, { day: "2026-12-26", count: 1 }]);
+  assert.deepEqual(results, [{ day: "2026-12-25", count: 2 }, { day: "2026-12-26", count: 1 }, { day: "2026-12-27", count: 3 }]);
 });
 
 test("with a broken counter, the link still works and the log says why", async () => {

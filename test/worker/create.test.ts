@@ -37,13 +37,10 @@ test("without a custom slug, the link gets eight random characters", async () =>
 
 test("of three simultaneous claims of one slug, one wins and the others change nothing", async () => {
   const destinations = [1, 2, 3].map((n) => `https://example.org/${n}`);
-  const responses = await Promise.all(destinations.map((destination) => create(destination, "guide")));
-  assert.deepEqual(responses.map((response) => response.status).sort(), [303, 409, 409]);
-  const winner = destinations[responses.findIndex((response) => response.status === 303)];
-  assert.deepEqual(await saved(), [{ slug: "guide", destination: winner }]);
-
-  const loser = await responses.find((response) => response.status === 409)?.text();
-  assert.match(loser ?? "", /id="slug-error".*already exists/);
+  // Not over HTTP, because there the first request is usually done before the others start.
+  const ids = await Promise.all(destinations.map((destination) => createLink(app.DB, { slug: "guide", destination })));
+  assert.equal(ids.filter((id) => id === null).length, 2);
+  assert.deepEqual(await saved(), [{ slug: "guide", destination: destinations[ids.findIndex((id) => id !== null)] }]);
 });
 
 test("mistakes keep the form filled in, and the first wrong field gets the focus", async () => {
