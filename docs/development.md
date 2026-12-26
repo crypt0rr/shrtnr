@@ -7,7 +7,7 @@ You need Git and Node 24 or later. You don't need a Cloudflare account.
 ```sh
 git clone https://github.com/crypt0rr/shrtnr.git && cd shrtnr
 npm ci
-npm run key -- --local
+npm run key:local
 npm run dev
 ```
 
@@ -25,7 +25,22 @@ The third command creates your local owner key and prints it. The last one creat
 
 Both run on every pull request, without Cloudflare credentials. To run one file, use `node --test test/worker/gate.test.ts`.
 
+`npm run smoke -- http://localhost:8787` checks a running app from the outside. It works the same for a deployed one.
+
 A new dashboard address belongs in the route table in `src/admin.ts`. `test/worker/gate.test.ts` reads that table, so it checks at once that nobody can use the new address without signing in.
+
+## Deploy a test copy
+
+Use a second clone, and change **both** `name` and `database_name` in its `wrangler.jsonc` before anything else. With only a new `name`, the copy would use the database of your real app.
+
+```sh
+npm ci
+npx wrangler d1 create shrtnr-test --update-config=false
+npm run deploy
+npm run key
+```
+
+The second command needs the new `database_name`. Don't use `npm run db:create` here, because it always creates a database called `shrtnr`.
 
 ## How it fits together
 
