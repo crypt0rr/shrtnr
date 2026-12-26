@@ -26,11 +26,21 @@ The third command creates your local owner key and prints it. The last one creat
 
 All of them run on every pull request, without Cloudflare credentials. To run one file, use `node --test test/worker/gate.test.ts`.
 
+A pull request can only be merged when the jobs `check`, `test` and `browser` have passed. If you rename one of them in `.github/workflows/ci.yml`, change the branch protection of `main` as well. Otherwise GitHub keeps waiting for the old name.
+
 The browser test uses your installed Chrome. If it can't find it, or you want to use Chromium, set `CHROME_PATH` to the program.
 
 `npm run smoke -- http://localhost:8787` checks a running app from the outside. It works the same for a deployed one. If you give it the owner key, it also makes a link called `smoke-test`, visits it, changes it and deletes it.
 
 A new dashboard address belongs in the route table in `src/admin.ts`. `test/worker/gate.test.ts` reads that table, so it checks at once that nobody can use the new address without signing in.
+
+## Updates
+
+[Renovate](https://docs.renovatebot.com/) opens pull requests for new versions, following the rules in `renovate.json`. The [Dependency Dashboard](https://github.com/crypt0rr/shrtnr/issues/3) shows what is waiting. These packages are only tools. None of them is part of the deployed app.
+
+- **Small updates** come in one pull request a month. npm releases have to be three days old first.
+- **A major update** gets a pull request of its own, at any time. Node is the exception. Raise it by hand, together with `engines` in `package.json`.
+- **A security fix** for a package in `package.json` gets a pull request of its own the next time Renovate runs. If a package is only in `package-lock.json`, GitHub just shows an alert. A newer Wrangler usually solves it. To get it before the next month, tick the line that names `wrangler` under **Awaiting Schedule** in the dashboard.
 
 ## Deploy a test copy
 
