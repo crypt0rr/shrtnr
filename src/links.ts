@@ -5,24 +5,66 @@ export interface Link {
   id: number;
   slug: string;
   destination: string;
+  /** 0 if the owner switched it off. */
+  enabled: number;
+  /** The last day it works, in UTC. Null means that it doesn't expire. */
+  expires_on: string | null;
+  /** In Unix seconds. */
+  created_at: number;
+  /** Goes up with every edit. */
+  version: number;
 }
 
+/** What the owner sees of the same rule that findDestination follows. */
+export function status({ enabled, expires_on }: Link): "Active" | "Disabled" | "Expired" {
+  if (!enabled) return "Disabled";
+  return expires_on && expires_on < utcDay() ? "Expired" : "Active";
+}
+
+type NewLink = Pick<Link, "slug" | "destination"> & Partial<Pick<Link, "expires_on">>;
+
 /** Saves a link and returns its id, or null if the slug is taken. The database decides, so two claims can't both win. */
-export async function createLink(db: D1Database, slug: string, destination: string): Promise<number | null> {
+export async function createLink(db: D1Database, link: NewLink): Promise<number | null> {
   const statement = db.prepare(
-    `INSERT INTO links (slug, destination, created_at) VALUES (?, ?, unixepoch())
+    `INSERT INTO links (slug, destination, expires_on, created_at) VALUES (?, ?, ?, unixepoch())
      ON CONFLICT (slug) DO NOTHING RETURNING id`,
   );
-  return statement.bind(slug, destination).first<number>("id");
+  return statement.bind(link.slug, link.destination, link.expires_on ?? null).first<number>("id");
 }
 
 /** Saves a link under a random slug. Even with a million links, five clashes in a row don't happen by chance. */
-export async function createRandomLink(db: D1Database, destination: string, random = randomSlug): Promise<number> {
+export async function createRandomLink(db: D1Database, link: Omit<NewLink, "slug">, random = randomSlug): Promise<number> {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const id = await createLink(db, random(), destination);
+    const id = await createLink(db, { ...link, slug: random() });
     if (id !== null) return id;
   }
   throw new Error("No free slug in five attempts");
+}
+
+export async function getLink(db: D1Database, id: number): Promise<Link | null> {
+  return db.prepare("SELECT * FROM links WHERE id = ?").bind(id).first<Link>();
+}
+
+/** The id of the link with this slug. */
+export async function findId(db: D1Database, slug: string): Promise<number | null> {
+  return db.prepare("SELECT id FROM links WHERE slug = ?").bind(slug).first<number>("id");
+}
+
+type Edit = Pick<Link, "id" | "version" | "destination" | "expires_on"> & { enabled: boolean };
+
+/** Saves an edit and returns whether that worked. It doesn't if the link is gone or no longer has this version. */
+export async function updateLink(db: D1Database, link: Edit): Promise<boolean> {
+  const statement = db.prepare(
+    `UPDATE links SET destination = ?, expires_on = ?, enabled = ?, version = version + 1
+     WHERE id = ? AND version = ? RETURNING id`,
+  );
+  const { destination, expires_on, enabled, id, version } = link;
+  return (await statement.bind(destination, expires_on, Number(enabled), id, version).first()) !== null;
+}
+
+/** Deletes a link and returns whether there was one. */
+export async function deleteLink(db: D1Database, id: number): Promise<boolean> {
+  return (await db.prepare("DELETE FROM links WHERE id = ? RETURNING id").bind(id).first()) !== null;
 }
 
 const PAGE_SIZE = 25;
@@ -38,7 +80,7 @@ export async function listLinks(db: D1Database, search: string, before = Number.
   const { text, address, slug } = searchTerms(search);
   // instr() and not LIKE, which would give % and _ a special meaning.
   const statement = db.prepare(
-    `SELECT id, slug, destination FROM links
+    `SELECT * FROM links
      WHERE id < ?1 AND (instr(slug, ?2) OR slug = ?3 OR instr(lower(destination), ?2)
        OR instr(replace(lower(destination), '%27', ''''), ?4))
      ORDER BY id DESC LIMIT ?5`,

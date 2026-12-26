@@ -23,7 +23,7 @@ const add = (count: number, prefix: string) =>
 async function open(query = "") {
   const response = await app.visit(`/admin${query}`, { headers: owner });
   const page = await response.text();
-  const linkTo = (text: string) => page.match(`<a href="/admin([^"]*)">${text}</a>`)?.[1]?.replaceAll("&amp;", "&");
+  const linkTo = (text: string) => page.match(`<a href="/admin([^"]*)"[^>]*>${text}</a>`)?.[1]?.replaceAll("&amp;", "&");
   return {
     status: response.status,
     page,
@@ -55,7 +55,7 @@ test("a search finds slugs, parts of destinations and whole short links", async 
     "sale-2": "https://shop.example/it's?a_b",
     gift: "https://shop.example/father's%20day?q=mother%27s%20day",
   };
-  for (const [slug, destination] of Object.entries(saved)) await createLink(app.DB, slug, destination);
+  for (const [slug, destination] of Object.entries(saved)) await createLink(app.DB, { slug, destination });
 
   const cases: [string, string[]][] = [
     ["uid", ["guide"]],

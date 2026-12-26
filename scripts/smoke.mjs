@@ -40,8 +40,9 @@ await check("an unknown link gives a 404 page with safe headers", async () => {
   assert.match(response.headers.get("Strict-Transport-Security"), /max-age=/);
 });
 await check("nobody gets in without signing in", async () => {
+  const id = "999999999999999"; // No link has this number. If the door is open after all, nothing gets deleted.
   for (const { method, path } of routes.filter((route) => route.path !== "/admin/sign-in")) {
-    const response = await visit(path, method === "POST" ? { form: {} } : {});
+    const response = await visit(path.replace("{id}", id), method === "POST" ? { form: {} } : {});
     assert.equal(response.status, 401, `${method} ${path} answered ${response.status}`);
   }
 });
@@ -58,14 +59,7 @@ if (key) {
     assert.equal((await visit("/admin", { headers: { Cookie } })).status, 200);
   });
   if (signedIn) {
-    await check("a link leads to its destination", async () => {
-      const destination = "https://example.com/smoke?test=1#ok";
-      const saved = await visit("/admin/links", { form: { destination, slug: "smoke-test" }, headers: { Cookie } });
-      assert.ok(saved.status === 303 || saved.status === 409, `saving it answered ${saved.status}`); // 409: from an earlier run
-      const response = await visit("/smoke-test?test=2");
-      assert.equal(response.status, 302);
-      assert.equal(response.headers.get("Location"), destination);
-    });
+    await check("a link can be made, followed, changed, disabled and deleted", () => tryLink(Cookie));
     await check("signing out ends the session", async () => {
       assert.equal((await visit("/admin/sign-out", { form: {}, headers: { Cookie } })).status, 303);
       assert.equal((await visit("/admin", { headers: { Cookie } })).status, 401);
@@ -73,6 +67,39 @@ if (key) {
   }
 } else {
   console.log("skip  everything that needs the owner key");
+}
+
+/** The whole life of a link. It removes the link again, and one that an interrupted run left behind. */
+async function tryLink(Cookie) {
+  const slug = "smoke-test";
+  const start = "https://example.com/smoke?test=";
+  const send = (path, form) => visit(path, { form, headers: { Cookie } });
+  const expectLink = async (when, status, location = null) => {
+    const response = await visit(`/${slug}?from=smoke`);
+    assert.equal(response.status, status, `${when}, the short link answered ${response.status}`);
+    assert.equal(response.headers.get("Location"), location, when);
+  };
+
+  let made = await send("/admin/links", { destination: `${start}1#ok`, slug });
+  if (made.status === 409) {
+    const old = (await made.text()).match(/id="slug-error"[^>]*><a href="([^"]+)"/)?.[1];
+    const page = old && (await (await visit(old, { headers: { Cookie } })).text());
+    assert.ok(page?.includes(`value="${start}`), `there is a link called ${slug} that isn't from this check`);
+    await send(`${old}/delete`, {});
+    made = await send("/admin/links", { destination: `${start}1#ok`, slug });
+  }
+  assert.equal(made.status, 303, `saving it answered ${made.status}`);
+  const page = `/admin/links/${made.headers.get("Location").split("=")[1]}`;
+  try {
+    await expectLink("after saving it", 302, `${start}1#ok`);
+    assert.equal((await send(page, { version: "1", destination: `${start}2`, enabled: "on" })).status, 303);
+    await expectLink("after changing it", 302, `${start}2`);
+    assert.equal((await send(page, { version: "2", destination: `${start}2` })).status, 303);
+    await expectLink("after disabling it", 404);
+  } finally {
+    assert.equal((await send(`${page}/delete`, {})).status, 303, `deleting ${slug} failed`);
+  }
+  await expectLink("after deleting it", 404);
 }
 
 /** Runs one check, prints the result, and makes the script fail in the end if it didn't pass. */

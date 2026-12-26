@@ -55,6 +55,17 @@ export function randomSlug(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => ALPHABET[byte % 32]).join("");
 }
 
+/** Accepts the last day a link should work, or nothing for a link that doesn't expire. */
+export function checkExpiry(input: string, earliest = ""): Checked {
+  const value = input.trim();
+  if (!value) return { value };
+  const day = /^\d{4}-\d\d-\d\d$/.test(value) ? new Date(value) : null;
+  // The second half refuses days like 30 February, which some engines turn into a day in March.
+  if (!day || Number.isNaN(day.valueOf()) || utcDay(day) !== value) return { value, error: "Enter a day such as 2027-01-31." };
+  if (value < earliest) return { value, error: `In UTC, it is already ${earliest}. Choose that day or a later one.` };
+  return { value };
+}
+
 /** A day in UTC, as YYYY-MM-DD. */
 export function utcDay(time = new Date()): string {
   return time.toISOString().slice(0, 10);

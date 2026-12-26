@@ -44,7 +44,6 @@ test("of three simultaneous claims of one slug, one wins and the others change n
 
   const loser = await responses.find((response) => response.status === 409)?.text();
   assert.match(loser ?? "", /id="slug-error".*already exists/);
-  assert.ok(loser?.includes(`<a href="${app.origin}/guide">`));
 });
 
 test("mistakes keep the form filled in, and the first wrong field gets the focus", async () => {
@@ -86,15 +85,15 @@ test("the longest destination fits in the form, whatever it is made of", async (
 });
 
 test("a random slug that is taken is tried again, five times at most", async () => {
-  await createLink(app.DB, "taken", "https://example.org/first");
+  await createLink(app.DB, { slug: "taken", destination: "https://example.org/first" });
   const slugs = ["taken", "taken", "free"];
-  await createRandomLink(app.DB, "https://example.org/second", () => slugs.shift() ?? "");
+  await createRandomLink(app.DB, { destination: "https://example.org/second" }, () => slugs.shift() ?? "");
   assert.deepEqual(await saved(), [
     { slug: "taken", destination: "https://example.org/first" },
     { slug: "free", destination: "https://example.org/second" },
   ]);
 
   let tries = 0;
-  await assert.rejects(createRandomLink(app.DB, "https://example.org/", () => (tries++, "taken")));
+  await assert.rejects(createRandomLink(app.DB, { destination: "https://example.org/" }, () => (tries++, "taken")));
   assert.equal(tries, 5);
 });

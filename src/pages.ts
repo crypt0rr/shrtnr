@@ -1,5 +1,6 @@
 // Every page and redirect the app can send. The headers they share are in index.ts.
-import type { Link, List } from "./links.ts";
+import { type Link, type List, status as statusOf } from "./links.ts";
+import { utcDay } from "./validate.ts";
 
 // Building blocks
 
@@ -59,20 +60,31 @@ interface Field {
   error?: Value;
 }
 
-/** A labelled input. Its error and hint are tied to it, so screen readers read them too. */
-function input(label: string, name: string, attributes: Html, { value, error }: Field = {}, hint?: string): Html {
+/**
+ * A labelled input. Its error and hint are tied to it, so screen readers read them too.
+ * `focus` is the name of the input that gets the focus, which may be another one.
+ */
+function input(label: string, name: string, attributes: Html, { value, error }: Field = {}, focus = "", hint = ""): Html {
   const notes = [error && `${name}-error`, hint && `${name}-hint`].filter(Boolean).join(" ");
   return html`<label for="${name}">${label}</label>
-<input id="${name}" name="${name}" value="${value}" ${attributes} ${
+<input id="${name}" name="${name}" value="${value}" ${attributes} ${name === focus && AUTOFOCUS} ${
     error && html`aria-invalid="true"`} ${notes && html`aria-describedby="${notes}"`}>
 ${error && html`<p id="${name}-error" class="error">${error}</p>`}
 ${hint && html`<p id="${name}-hint" class="hint">${hint}</p>`}`;
 }
 
+/** The name of the first field with a mistake. */
+function firstWrong(fields: { [name: string]: Field | undefined }): string | undefined {
+  return Object.keys(fields).find((name) => fields[name]?.error);
+}
+
+const AUTOFOCUS = html`autofocus`;
 /** For text that isn't prose. It stops a phone's keyboard from changing what is typed. */
 const VERBATIM = html`autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false"`;
+/** For a form that changes links. Without it, going back in the browser can put old values into a newer page. */
+const NO_OLD_VALUES = html`autocomplete="off"`;
 const RETRY = { "Retry-After": "60" };
-const BACK = html`<a href="/admin">Back to your links</a>`;
+const BACK = html`<a href="/admin" class="tap">Back to your links</a>`;
 
 export function redirect(location: string, status: 302 | 303 | 308, cookie?: string): Response {
   const headers = new Headers({ Location: location });
@@ -106,19 +118,43 @@ export function signIn(status: 400 | 401, error?: string): Response {
 <h1>Sign in</h1>
 <form method="post" action="/admin/sign-in">
 <input name="username" value="owner" autocomplete="username" hidden readonly>
-${input("Owner key", "key", html`type="password" autocomplete="current-password" required autofocus`, { error })}
+${input("Owner key", "key", html`type="password" autocomplete="current-password" required`, { error }, "key")}
 <button>Sign in</button>
 </form>
 </main>`);
 }
 
-/** The form for a new link, as it was sent, if something was wrong with it. */
-export interface LinkForm {
-  destination: Field;
-  slug: Field;
+/** A page for the signed-in owner. The script comes first, so that no click on a Copy button is lost. */
+function dashboard(status: number, title: string, body: Html): Response {
+  return page(status, title, html`<script src="/admin/app.js"></script>
+<header>
+<a href="/admin" class="logo"><img src="/admin/icon.svg" alt="" width="24" height="24">shrtnr</a>
+<form method="post" action="/admin/sign-out"><button class="quiet">Sign out</button></form>
+</header>
+<main>
+${body}
+</main>`);
 }
 
-interface LinksView extends List, Partial<LinkForm> {
+/** Not type="url", because browsers would then show a message of their own that doesn't say what is missing. */
+function destinationInput(field: Field | undefined, focus: string | undefined): Html {
+  return input("Destination", "destination", html`inputmode="url" placeholder="https://" ${VERBATIM}`, field, focus);
+}
+
+/** The earliest day is there because Chrome takes a year typed as 27 for the year 27. */
+function expiryInput(field: Field | undefined, focus: string | undefined): Html {
+  const hint = "Optional. The link works through this day, until midnight UTC.";
+  return input("Expiry date", "expires", html`type="date" min="2026-01-01"`, field, focus, hint);
+}
+
+/** The form for a new link, as it was sent, if something was wrong with it. */
+export interface NewLinkForm {
+  destination: Field;
+  slug: Field;
+  expires: Field;
+}
+
+interface LinksView extends List, Partial<NewLinkForm> {
   /** Where short links live: the address the dashboard is open on. */
   origin: string;
   search: string;
@@ -126,34 +162,30 @@ interface LinksView extends List, Partial<LinkForm> {
   before?: number;
   /** The link that was just made. */
   created?: number;
+  /** Whether a link was just deleted. */
+  deleted: boolean;
 }
 
 export function links(view: LinksView, status: 200 | 400 | 409 = 200): Response {
-  const { origin, created, destination, slug } = view;
+  const { origin, created, deleted, destination, slug, expires } = view;
   const fresh = view.links.find((link) => link.id === created);
-  const autofocus = html`autofocus`;
-  const focusSlug = slug?.error && !destination?.error;
-  return page(status, "Links", html`<script src="/admin/app.js"></script>
-<header>
-<a href="/admin" class="logo"><img src="/admin/icon.svg" alt="" width="24" height="24">shrtnr</a>
-<form method="post" action="/admin/sign-out"><button class="quiet">Sign out</button></form>
-</header>
-<main>
+  const focus = firstWrong({ destination, slug, expires }) ?? (fresh ? "" : "destination");
+  return dashboard(status, deleted ? "Deleted" : "Links", html`${deleted && html`<p class="card">Deleted.</p>`}
 ${fresh && html`<section class="card" aria-label="Your new short link">
-${shortLink(origin, fresh, autofocus)}
+${shortLink(origin, fresh, AUTOFOCUS)}
 <p class="hint">Opens ${fresh.destination}</p>
 </section>`}
 <h1>Shorten a link</h1>
-<form method="post" action="/admin/links" novalidate>
-${input("Destination", "destination", html`type="url" placeholder="https://" ${VERBATIM} ${!fresh && !focusSlug && autofocus}`, destination)}
-<details ${slug?.value && html`open`}>
+<form method="post" action="/admin/links" ${NO_OLD_VALUES}>
+${destinationInput(destination, focus)}
+<details ${(slug?.value || expires?.value) && html`open`}>
 <summary>Options</summary>
-${input("Custom slug", "slug", html`${VERBATIM} ${focusSlug && autofocus}`, slug, `The part after ${origin}/. Leave it empty for a random one.`)}
+${input("Custom slug", "slug", VERBATIM, slug, focus, `The part after ${origin}/. Leave it empty for a random one.`)}
+${expiryInput(expires, focus)}
 </details>
 <button>Shorten</button>
 </form>
-${list(view)}
-</main>`);
+${list(view)}`);
 }
 
 /** The list, with the search and the way to older links. The links to it end in #links, to skip the form above it. */
@@ -170,21 +202,23 @@ function list({ origin, links, more, search, before }: LinksView): Html {
   return html`<section id="links">
 <h2>Your links</h2>
 ${(links.length > 0 || search || before) && html`<form action="/admin#links" role="search">
-${input("Search", "q", html`type="search" ${VERBATIM}`, { value: search }, "Part of a slug or a destination, or a whole short link.")}
+${input("Search", "q", html`type="search" ${VERBATIM}`, { value: search }, "", "Part of a slug or a destination, or a whole short link.")}
 <button class="quiet">Search</button>
 </form>`}
 ${links.length === 0 ? html`<p>${none}</p>` : html`<table>
-<thead><tr><th>Short link</th><th>Destination</th></tr></thead>
+<thead><tr><th>Short link</th><th>Destination</th><th>Status</th><th><span class="unseen">Manage</span></th></tr></thead>
 <tbody>
 ${links.map((link) => html`<tr>
 <td>${shortLink(origin, link)}</td>
 <td><div class="destination">${link.destination}</div></td>
+<td>${statusOf(link)}</td>
+<td><a href="/admin/links/${link.id}" class="tap">Manage<span class="unseen"> ${link.slug}</span></a></td>
 </tr>
 `)}</tbody>
 </table>`}
 ${(before || more) && html`<nav aria-label="Pages of links">
-${before && html`<a href="${address()}">Newest links</a>`}
-${more && html`<a href="${address(links.at(-1)?.id)}">Older links</a>`}
+${before && html`<a href="${address()}" class="tap">Newest links</a>`}
+${more && html`<a href="${address(links.at(-1)?.id)}" class="tap">Older links</a>`}
 </nav>`}
 </section>`;
 }
@@ -199,8 +233,55 @@ function shortLink(origin: string, { slug }: Link, focus?: Html): Html {
 }
 
 /** The error for a slug that already belongs to another link. */
-export function slugTaken(origin: string, slug: string): Html {
-  return html`<a href="${origin}/${slug}">${slug}</a> already exists. Choose another slug.`;
+export function slugTaken(slug: string, id: number | null): Html {
+  return html`${id ? html`<a href="/admin/links/${id}">${slug}</a>` : slug} already exists. Choose another slug.`;
+}
+
+interface LinkView {
+  origin: string;
+  link: Link;
+  /** The form as it was sent, if something was wrong with it. */
+  form?: { destination: Field; expires: Field; enabled: boolean };
+  /** An edit was just saved. */
+  saved?: boolean;
+  /** An edit was refused, because the link had changed since its page was opened. */
+  changed?: boolean;
+}
+
+/** The page where the owner manages one link. */
+export function link({ origin, link, form, saved, changed }: LinkView, status: 200 | 400 | 409 = 200): Response {
+  const { destination, expires, enabled } = form ?? {
+    destination: { value: link.destination },
+    expires: { value: link.expires_on ?? "" },
+    enabled: link.enabled === 1,
+  };
+  const focus = firstWrong({ destination, expires });
+  // The title is the first thing that a screen reader says after saving.
+  const title = form || changed ? "Not saved:" : saved ? "Saved:" : "Manage";
+  // In words too, because Safari shows today's date in an empty date field.
+  const lastDay = link.expires_on ? `Last day: ${link.expires_on}` : "No expiry date";
+  return dashboard(status, `${title} ${link.slug}`, html`${saved && html`<p class="card">Saved.</p>`}
+${changed && html`<p class="card error">Nothing was saved, because this link has changed since you opened this page. Below is how it is now.</p>`}
+<h1>Manage a link</h1>
+<section class="card" aria-label="The short link">
+${shortLink(origin, link)}
+<p class="hint">${statusOf(link)}. ${lastDay}. Created on ${utcDay(new Date(link.created_at * 1000))}.</p>
+</section>
+<form method="post" action="/admin/links/${link.id}" ${NO_OLD_VALUES}>
+<input type="hidden" name="version" value="${link.version}">
+${destinationInput(destination, focus)}
+${expiryInput(expires, focus)}
+<label class="check"><input type="checkbox" name="enabled" aria-describedby="enabled-hint" ${enabled && html`checked`}> Active</label>
+<p id="enabled-hint" class="hint">Switch this off to stop the link without losing it.</p>
+<button>Save</button>
+</form>
+<details class="remove">
+<summary>Delete</summary>
+<p>You can’t undo this. If you ever use this slug again, old copies of the link will open the new destination.
+To only stop the link, switch off Active instead.</p>
+<form method="post" action="/admin/links/${link.id}/delete"><button class="danger">Delete this link</button></form>
+</details>
+<p>${BACK}</p>`);
 }
 
 export function notFound(): Response {

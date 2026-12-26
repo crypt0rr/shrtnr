@@ -22,13 +22,13 @@ The third command creates your local owner key and prints it. The last one creat
 |---|---|
 | `npm run check` | Types, and that Wrangler can build the Worker |
 | `npm test` | Unit tests, and tests against the real Worker with a temporary database |
-| `npm run test:browser` | Pasting, copying and visiting a link in Chrome with only the keyboard |
+| `npm run test:browser` | The main tasks in Chrome with only the keyboard: paste, copy, visit, change and delete a link |
 
 All of them run on every pull request, without Cloudflare credentials. To run one file, use `node --test test/worker/gate.test.ts`.
 
 The browser test uses your installed Chrome. If it can't find it, or you want to use Chromium, set `CHROME_PATH` to the program.
 
-`npm run smoke -- http://localhost:8787` checks a running app from the outside. It works the same for a deployed one.
+`npm run smoke -- http://localhost:8787` checks a running app from the outside. It works the same for a deployed one. If you give it the owner key, it also makes a link called `smoke-test`, changes it and deletes it.
 
 A new dashboard address belongs in the route table in `src/admin.ts`. `test/worker/gate.test.ts` reads that table, so it checks at once that nobody can use the new address without signing in.
 

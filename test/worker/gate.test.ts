@@ -2,13 +2,21 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { routes } from "../../src/admin.ts";
 import { findSession, startSession } from "../../src/auth.ts";
+import { createLink } from "../../src/links.ts";
 import { type App, OWNER_KEY, startApp } from "../harness.ts";
 
 let app: App;
-before(async () => void (app = await startApp()));
+/** Every route that needs a session, with the number of a real link filled in. */
+let guarded: { method: string; path: string }[];
+before(async () => {
+  app = await startApp();
+  const id = await createLink(app.DB, { slug: "guide", destination: "https://example.org/" });
+  guarded = routes
+    .filter((route) => route.path !== "/admin/sign-in")
+    .map(({ method, path }) => ({ method, path: path.replace("{id}", String(id)) }));
+});
 after(() => app.close());
 
-const guarded = routes.filter((route) => route.path !== "/admin/sign-in");
 const everything = async () => {
   const tables = await app.DB.batch(["links", "sessions"].map((table) => app.DB.prepare(`SELECT * FROM ${table}`)));
   return tables.map((table) => table.results);
