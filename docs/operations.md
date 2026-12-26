@@ -62,14 +62,14 @@ npx wrangler d1 time-travel restore DB --bookmark=THE-BOOKMARK
 
 Put the name of your own file in the second command before you start. The first command removes everything that is in the database now, and the second one loads your copy. In between, visitors see "Try again in a minute". If the second command fails, run both again, or go back with [Cloudflare's history](#from-cloudflares-history).
 
+Loading writes three rows for every link, and one more for every day on which it was clicked. The free plan allows 100,000 a day. If your copy is larger, use Cloudflare's history or move to the paid plan first.
+
 ```sh
 npx wrangler d1 execute DB --remote --command "DROP TABLE IF EXISTS clicks; DROP TABLE IF EXISTS links; DROP TABLE IF EXISTS sessions; DROP TABLE IF EXISTS d1_migrations"
 npx wrangler d1 execute DB --remote --file=../shrtnr-2026-12-25.sql
 ```
 
 For a new installation, follow the [README](../README.md) and load your copy between `npm run db:create` and `npm run deploy`. You don't need the first command there.
-
-Loading writes three rows for every link, and one more for every day on which it was clicked. The free plan allows 100,000 a day. If your copy is larger, use Cloudflare's history or move to the paid plan first.
 
 ### After every restore
 
@@ -81,7 +81,7 @@ Loading writes three rows for every link, and one more for every day on which it
 
 Then short links stop working, and `npm run deploy` advises you to create a new database. Don't do that. The app still looks for the lost one, so a new one doesn't help, even with the same name.
 
-1. If you did create a new one, delete it again with `npx wrangler d1 delete DB`.
+1. If you did create a new one, delete it again with `npx wrangler d1 delete DB`. Then run `git checkout wrangler.jsonc`, because Wrangler may have added the new one to that file.
 2. Run `npx wrangler tail --search shrtnr-error` and open one of your short links. The error contains the ID of the lost database.
 3. Within 7 days, bring that database back with Cloudflare's other command-line tool:
 
@@ -147,13 +147,11 @@ npx wrangler secret delete COUNT_CLICKS
 
 ### Erase clicks
 
-Deleting a link also deletes its clicks. To erase the clicks of all links but keep the links:
+Deleting a link also deletes its clicks. The next command erases the clicks of all links but keeps the links. It writes one row per link for every day on which it was clicked, and that counts towards the [daily limit](#costs-and-limits):
 
 ```sh
 npx wrangler d1 execute DB --remote --command "DELETE FROM clicks"
 ```
-
-This writes one row per link for every day on which it was clicked, and counts towards the [daily limit](#costs-and-limits).
 
 For a single link, take its number from the end of its address in the dashboard, such as `/admin/links/12`:
 
@@ -165,7 +163,7 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM clicks WHERE link_id 
 
 ## Costs and limits
 
-The free plan is enough for about 50,000 visits a day, with room for a day with twice as many. Its limits apply to your whole Cloudflare account, so other apps in it use them too:
+The free plan is enough for about 50,000 visits a day. A day with twice as many uses up its limits. They apply to your whole Cloudflare account, so other apps in it use them too:
 
 | Free plan | Limit per day | What the app uses |
 |---|---|---|
