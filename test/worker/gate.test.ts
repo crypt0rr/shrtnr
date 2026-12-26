@@ -45,7 +45,9 @@ test("without a valid session, every route answers with the sign-in form and cha
       const form = method === "POST" ? {} : undefined;
       const response = await app.visit(path, { method, form, headers: { Cookie } });
       assert.equal(response.status, 401, `${method} ${path} with ${name}`);
-      assert.match(await response.text(), /action="\/admin\/sign-in"/);
+      const page = await response.text();
+      assert.match(page, /action="\/admin\/sign-in"/);
+      assert.equal(page.includes("so nothing was saved"), method === "POST", `${method} ${path} with ${name}`);
     }
   }
   assert.deepEqual(await everything(), before);

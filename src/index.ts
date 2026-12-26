@@ -1,5 +1,6 @@
 import { admin } from "./admin.ts";
 import * as pages from "./pages.ts";
+import { follow } from "./redirect.ts";
 
 export interface Env {
   DB: D1Database;
@@ -38,8 +39,8 @@ async function respond(request: Request, env: Env): Promise<Response> {
   const path = url.pathname.replace(/(.)\/$/, "$1"); // "/guide/" is the same as "/guide"
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
   try {
-    if (isAdmin) return await admin(request, env, url.origin, path);
-    if (path !== "/" && path.toLowerCase() !== "/admin") return pages.deadLink();
+    if (isAdmin) return await admin(request, env, url, path);
+    if (path !== "/" && path.toLowerCase() !== "/admin") return await follow(request, env.DB, url.hostname, path);
     if (request.method !== "GET" && request.method !== "HEAD") return pages.wrongMethod();
     return pages.redirect("/admin", 302);
   } catch (error) {

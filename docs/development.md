@@ -11,7 +11,7 @@ npm run key -- --local
 npm run dev
 ```
 
-The third command creates your local owner key and prints it. The last one creates the local tables and starts the app. Open the address it prints, normally <http://localhost:8787>, and sign in with the key.
+The third command creates your local owner key and prints it. The last one creates the local tables and starts the app. Open the address it prints, normally <http://localhost:8787>, sign in with the key, paste a URL and follow your short link.
 
 - The key is saved in `.dev.vars`, and local data in `.wrangler/`. Git ignores both. To start with an empty database, stop the app and delete `.wrangler/`.
 - Safari before version 27 refuses the sign-in cookie on `http://localhost`. Use another browser there.
@@ -26,3 +26,18 @@ The third command creates your local owner key and prints it. The last one creat
 Both run on every pull request, without Cloudflare credentials. To run one file, use `node --test test/worker/gate.test.ts`.
 
 A new dashboard address belongs in the route table in `src/admin.ts`. `test/worker/gate.test.ts` reads that table, so it checks at once that nobody can use the new address without signing in.
+
+## How it fits together
+
+Cloudflare first looks for a matching file in `public/`. The setting `assets.base_path` keeps those files under `/admin`, so a file can never hide a short link. Every other request runs the Worker, starting in `src/index.ts`:
+
+| Address | Handled by |
+|---|---|
+| `/` | Goes to `/admin` |
+| `/admin…` | `src/admin.ts`, which checks the session first and then looks in its route table |
+| `/{slug}` | `src/redirect.ts` |
+
+- **One store.** Everything is in the D1 database, and every visit to a short link looks there. A change applies to the very next visit, because there is no cache to wait for.
+- **Temporary redirects.** Short links answer with 302 and `no-store`. Browsers may keep a permanent redirect for good, and would then miss a changed destination.
+- **Plain pages.** `src/pages.ts` renders HTML with ordinary forms. Its `html` template escapes every value. After a form is saved, the Worker redirects, so a reload never sends it twice.
+- **Two reserved slugs.** Only `admin` and `cdn-cgi` can't be used. Put new addresses under `/admin/`, so this list never has to grow.
