@@ -2,7 +2,7 @@
 
 A URL shortener you run in your own Cloudflare account. It has one owner, and the data stays with you.
 
-**Status:** an early version. You can create and follow short links. A list, editing and click counts come next.
+**Status:** an early version. You can create, find and copy short links. Editing and click counts come next.
 
 ## What you need
 
@@ -28,7 +28,7 @@ npm run key
 
 1. Open the address that `npm run deploy` printed, and sign in with the key. A new address can take a few minutes to work.
 2. Paste a long URL and press Enter.
-3. Your short link is at the top of the page. Click it to see where it goes.
+3. Your short link is at the top of the page. Press Enter again to copy it.
 
 To check a deployment, run `npm run smoke -- https://your-address`.
 

@@ -62,10 +62,10 @@ test("another site at the address never gets the key", async (t) => {
   assert.doesNotMatch(received.join(), new RegExp(OWNER_KEY));
 });
 
-test("it notices a broken app", async () => {
+test("it notices a broken app, and doesn't stop at the first problem", async () => {
   await app.DB.prepare("DROP TABLE links").run();
   const { code, output } = await smoke(app.origin, OWNER_KEY);
   assert.equal(code, 1);
   assert.match(output, /FAIL {2}an unknown link gives a 404.*: the app isn't ready/);
-  assert.match(output, /FAIL {2}a link leads to its destination/);
+  assert.match(output, /FAIL {2}the owner key signs in/); // the list needs the table too
 });

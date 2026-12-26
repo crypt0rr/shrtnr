@@ -1,0 +1,13 @@
+{
+  // The browser's types and the Worker's types clash, so public/app.js is checked on its own.
+  "compilerOptions": {
+    "target": "es2024",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": [],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true
+  },
+  "include": ["public"]
+}

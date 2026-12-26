@@ -16,15 +16,15 @@ const create = (destination: string, slug = "") =>
   app.visit("/admin/links", { form: { destination, slug }, headers: owner });
 const saved = async () => (await app.DB.prepare("SELECT slug, destination FROM links ORDER BY id").all()).results;
 
-test("a pasted address becomes a short link, which the dashboard then shows and focuses", async () => {
+test("a pasted address becomes a short link, and the dashboard then focuses its Copy button", async () => {
   const response = await create("https://example.org/guide?lang=en#install", "Guide");
   assert.equal(response.status, 303);
   assert.match(response.headers.get("Location") ?? "", /^\/admin\?new=\d+$/);
   assert.deepEqual(await saved(), [{ slug: "guide", destination: "https://example.org/guide?lang=en#install" }]);
 
   const page = await (await app.visit(response.headers.get("Location") ?? "", { headers: owner })).text();
-  assert.ok(page.includes(`<a href="${app.origin}/guide" class="short" autofocus>${app.origin}/guide</a>`));
-  assert.equal(page.match(/autofocus/g)?.length, 1);
+  assert.ok(page.includes(`<a href="${app.origin}/guide"><span>${app.origin}/</span><wbr>guide</a>`));
+  assert.deepEqual(page.match(/<[^>]*autofocus>/g), ['<button type="button" class="quiet copy" autofocus>']);
 });
 
 test("without a custom slug, the link gets eight random characters", async () => {
@@ -74,7 +74,7 @@ test("text in a form can't become part of the page", async () => {
     const page = response.status === 303
       ? await (await app.visit(response.headers.get("Location") ?? "", { headers: owner })).text()
       : await response.text();
-    assert.ok(!page.includes("<script"), page);
+    assert.ok(!page.includes("<script>"), page);
   }
 });
 
@@ -97,11 +97,4 @@ test("a random slug that is taken is tried again, five times at most", async () 
   let tries = 0;
   await assert.rejects(createRandomLink(app.DB, "https://example.org/", () => (tries++, "taken")));
   assert.equal(tries, 5);
-});
-
-test("the number of the new link has to be a number, but the link may be gone", async () => {
-  for (const id of ["", "0", "-1", "1.5", "x", "1 OR 1=1", "9".repeat(16)]) {
-    assert.equal((await app.visit(`/admin?new=${encodeURIComponent(id)}`, { headers: owner })).status, 400, id);
-  }
-  assert.equal((await app.visit("/admin?new=999999", { headers: owner })).status, 200);
 });

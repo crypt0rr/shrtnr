@@ -80,10 +80,11 @@ test("no response may be stored, and every page is locked down", async () => {
 });
 
 test("static files are served without the Worker, and only under /admin", async () => {
-  for (const [path, type] of [["/admin/style.css", "text/css"], ["/admin/icon.svg", "image/svg+xml"]] as const) {
+  const files = { "/admin/app.js": "text/javascript", "/admin/style.css": "text/css", "/admin/icon.svg": "image/svg+xml" };
+  for (const [path, type] of Object.entries(files)) {
     const response = await app.visit(path);
     assert.equal(response.status, 200, path);
-    assert.match(response.headers.get("Content-Type") ?? "", new RegExp(`^${type.replace("+", "\\+")}`));
+    assert.ok(response.headers.get("Content-Type")?.startsWith(type), path);
     assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
     assert.match(response.headers.get("Cache-Control") ?? "", /must-revalidate/);
   }
