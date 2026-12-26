@@ -1,0 +1,13 @@
+{
+  "name": "shrtnr",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,     // links on workers.dev survive a domain move
+  "preview_urls": false,   // previews would run old code on production data
+  "assets": { "directory": "./public", "base_path": "/admin" },
+  "d1_databases": [{ "binding": "DB", "database_name": "shrtnr" }],
+  "observability": {
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  }
+}
