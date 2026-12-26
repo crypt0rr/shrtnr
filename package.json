@@ -1,6 +1,6 @@
 {
   "name": "shrtnr",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A URL shortener you run in your own Cloudflare account",
   "license": "MIT",
   "private": true,

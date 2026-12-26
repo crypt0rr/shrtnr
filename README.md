@@ -6,8 +6,6 @@ Paste a long address and copy a short one. You can choose its last part, the slu
 
 ![The dashboard. A new short link is on top, with the form and the list of links below it.](docs/dashboard.png)
 
-**Status:** an early version.
-
 ## What you need
 
 - A [Cloudflare account](https://dash.cloudflare.com/sign-up). The free plan is enough to start.
